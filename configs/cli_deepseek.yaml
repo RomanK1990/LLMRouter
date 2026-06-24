@@ -1,0 +1,22 @@
+# ============================================================
+# LLMRouter CLI — DeepSeek + Ollama
+# ============================================================
+# Использование:
+#   llmrouter infer --router smallest_llm --config configs/cli_deepseek.yaml --query "..."
+#   llmrouter infer --router largest_llm  --config configs/cli_deepseek.yaml --query "..."
+#   llmrouter chat  --router smallest_llm --config configs/cli_deepseek.yaml
+# ============================================================
+
+data_path:
+  llm_data: 'data/my_data/cli_llms.json'
+
+model_path:
+  load_model_path: ''
+
+metric:
+  weights:
+    performance: 1
+    cost: 0
+    llm_judge: 0
+
+hparam: {}

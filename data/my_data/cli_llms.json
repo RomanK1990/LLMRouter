@@ -1,0 +1,29 @@
+{
+  "deepseek-v4-flash": {
+    "size": "671B",
+    "feature": "DeepSeek V4 Flash: fast, cheap, general-purpose model.",
+    "input_price": 0.27,
+    "output_price": 1.10,
+    "model": "deepseek-v4-flash",
+    "service": "DeepSeek",
+    "api_endpoint": "https://api.deepseek.com/v1"
+  },
+  "deepseek-v4-pro": {
+    "size": "671B",
+    "feature": "DeepSeek V4 Pro: most capable model for complex reasoning, math, and code.",
+    "input_price": 0.55,
+    "output_price": 2.19,
+    "model": "deepseek-v4-pro",
+    "service": "DeepSeek",
+    "api_endpoint": "https://api.deepseek.com/v1"
+  },
+  "qwen3:8b": {
+    "size": "8B",
+    "feature": "Qwen3 8B: local Ollama model, fast and free for simple tasks.",
+    "input_price": 0.0,
+    "output_price": 0.0,
+    "model": "qwen3:8b",
+    "service": "Ollama",
+    "api_endpoint": "http://localhost:11434/v1"
+  }
+}
