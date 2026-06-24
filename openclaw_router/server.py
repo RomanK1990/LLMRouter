@@ -228,10 +228,13 @@ def clean_streaming_chunk(chunk: Dict) -> Optional[Dict]:
     cleaned = {
         "id": chunk.get("id", ""),
         "object": chunk.get("object", "chat.completion.chunk"),
+        "created": chunk.get("created", 0),
         "choices": []
     }
     if "model" in chunk:
         cleaned["model"] = chunk["model"]
+    if "system_fingerprint" in chunk:
+        cleaned["system_fingerprint"] = chunk["system_fingerprint"]
     if usage:
         cleaned["usage"] = usage
 
