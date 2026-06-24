@@ -1,7 +1,7 @@
 # ============================================================
 # OpenClaw Router — DeepSeek + Ollama
 # ============================================================
-# Запуск: llmrouter serve --config configs/deepseek.yaml
+# Запуск: llmrouter serve --config configs/xiaoo_example.yaml
 # ============================================================
 
 serve:

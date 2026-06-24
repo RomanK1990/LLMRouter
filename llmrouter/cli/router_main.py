@@ -264,6 +264,9 @@ def serve_command(args):
         sys.exit(1)
 
     from openclaw_router import run_server, create_app, OpenClawConfig
+    from xiaoo_router import XiaooConfig
+
+    ConfigClass = OpenClawConfig
 
     # Load config
     config = None
@@ -271,9 +274,9 @@ def serve_command(args):
         if not os.path.exists(args.config):
             print(f"Error: Config file not found: {args.config}", file=sys.stderr)
             sys.exit(1)
-        config = OpenClawConfig.from_yaml(args.config)
+        config = ConfigClass.from_yaml(args.config)
     else:
-        config = OpenClawConfig()
+        config = ConfigClass()
 
     # Override config with CLI args
     if args.host:
@@ -531,16 +534,16 @@ For more information on each subcommand, use:
     # ========== SERVE SUBCOMMAND ==========
     serve_parser = subparsers.add_parser(
         "serve",
-        help="Start OpenAI-compatible API server (OpenClaw Router)",
+        help="Start OpenAI-compatible API server",
         description="Start an OpenAI-compatible API server with intelligent routing. "
                     "Supports built-in strategies (random, rules, round_robin, llm) and "
                     "LLMRouter ML-based routers (knnrouter, mlprouter, thresholdrouter, etc.). "
-                    "Can be directly integrated with OpenClaw and other OpenAI-compatible clients.",
+                    "Can be directly integrated with XiaoO, OpenClaw, and other OpenAI-compatible clients.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
   # Start with a config file
-  llmrouter serve --config configs/openclaw_example.yaml
+  llmrouter serve --config configs/xiaoo_example.yaml
 
   # Use a specific LLMRouter ML-based router
   llmrouter serve --config config.yaml --router knnrouter --router-config configs/knnrouter.yaml
@@ -560,25 +563,12 @@ Routing Strategies (in config.yaml):
     - thresholdrouter, randomrouter (custom_routers/)
     - And more...
 
-OpenClaw Integration:
-  In ~/.openclaw/openclaw.json, add:
-  {
-    "models": {
-      "providers": {
-        "openclaw": {
-          "api": "openai-completions",
-          "baseUrl": "http://localhost:8000/v1",
-          "apiKey": "not-needed",
-          "models": [{"id": "auto", "name": "OpenClaw Router"}]
-        }
-      }
-    },
-    "agents": {
-      "defaults": {
-        "model": {"primary": "openclaw/auto"}
-      }
-    }
-  }
+XiaoO Integration:
+  In ~/.config/xiaoo/config.toml, set:
+    [llm]
+    provider = "local"
+    model = "auto"
+    api_base = "http://localhost:8000/v1"
         """
     )
     serve_parser.add_argument(
