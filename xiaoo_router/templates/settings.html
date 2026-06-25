@@ -93,12 +93,33 @@ function previewStrategy() {
 
 async function applyStrategy() {
   const s = document.getElementById('strategy-select').value;
+  const body = { strategy: s };
+
+  // Collect rules
+  const rules = [];
+  const ruleElements = document.querySelectorAll('#rules-list > div');
+  for (const el of ruleElements) {
+    const kwInput = el.querySelector('input[id^="rule-kw"]');
+    const mInput = el.querySelector('input[id^="rule-m"]');
+    if (!kwInput || !mInput) continue;
+    const kwVal = kwInput.value.trim();
+    const mVal = mInput.value.trim();
+    if (!mVal) continue;
+    if (kwVal === 'default' || !kwVal) {
+      rules.push({ default: mVal });
+    } else {
+      rules.push({ keywords: kwVal.split(',').map(k => k.trim()).filter(k => k), model: mVal });
+    }
+  }
+  if (rules.length > 0) body.rules = rules;
+
   const r = await fetch('/dashboard/api/settings', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({strategy: s})
+    body: JSON.stringify(body)
   });
+  const d = await r.json();
   if (r.ok) {
-    document.getElementById('strategy-status').textContent = 'Saved — restart server to apply';
+    document.getElementById('strategy-status').textContent = 'Saved' + (d.saved ? ' (persisted to YAML)' : ' (runtime only)');
   }
 }
 
@@ -122,6 +143,32 @@ async function initSettings() {
   const d = await r.json();
   const sel = document.getElementById('strategy-select');
   sel.value = d.strategy;
+
+  // Render existing rules
+  if (d.rules && d.rules.length > 0) {
+    for (const rule of d.rules) {
+      ruleCount++;
+      const isDefault = !rule.keywords || rule.keywords.length === 0;
+      const kwVal = isDefault ? 'default' : (rule.keywords||[]).join(', ');
+      const div = document.createElement('div');
+      div.style.cssText = 'margin-bottom:8px;display:flex;gap:8px';
+      div.innerHTML = `<input placeholder="${isDefault ? 'default (catch-all)' : 'keywords (comma-separated)'}" style="flex:1" value="${kwVal}" id="rule-kw-${ruleCount}">
+        <input placeholder="model" style="flex:1" value="${rule.model||''}" id="rule-m-${ruleCount}">
+        <button class="danger" onclick="this.parentElement.remove()">X</button>`;
+      document.getElementById('rules-list').appendChild(div);
+    }
+  }
+
+  // Populate LLM fields
+  if (d.llm_provider) document.getElementById('llm-provider').value = d.llm_provider;
+  if (d.llm_model) document.getElementById('llm-model').value = d.llm_model;
+  if (d.llm_base_url) document.getElementById('llm-url').value = d.llm_base_url;
+
+  // Populate LLMRouter fields
+  if (d.llmrouter_name) document.getElementById('mlr-name').value = d.llmrouter_name;
+  if (d.llmrouter_config) document.getElementById('mlr-config').value = d.llmrouter_config;
+  if (d.llmrouter_model_path) document.getElementById('mlr-model').value = d.llmrouter_model_path;
+
   previewStrategy();
 }
 

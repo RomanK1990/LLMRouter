@@ -102,15 +102,32 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
 
     @app.get("/dashboard/api/settings/current")
     async def api_get_current_settings():
+        r = config.router
         return {
-            "strategy": config.router.strategy,
+            "strategy": r.strategy,
             "host": config.host,
             "port": config.port,
+            "rules": [
+                {"keywords": rule.get("keywords", []), "model": rule.get("model", "")}
+                for rule in r.rules
+                if rule.get("keywords") or rule.get("default")
+            ],
+            "llm_provider": r.provider,
+            "llm_model": r.model,
+            "llm_base_url": r.base_url,
+            "llmrouter_name": r.llmrouter_name,
+            "llmrouter_config": r.llmrouter_config,
+            "llmrouter_model_path": r.llmrouter_model_path,
         }
 
     class SettingsUpdate(BaseModel):
         strategy: Optional[str] = None
         model: Optional[str] = None
+        rules: Optional[list] = None
+        llm_provider: Optional[str] = None
+        llm_model: Optional[str] = None
+        llm_base_url: Optional[str] = None
+        llmrouter_name: Optional[str] = None
 
     @app.post("/dashboard/api/settings")
     async def api_update_settings(settings: SettingsUpdate):
@@ -120,6 +137,21 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
             changed.append(f"strategy={settings.strategy}")
         if settings.model:
             changed.append(f"model={settings.model}")
+        if settings.rules is not None:
+            config.router.rules = settings.rules
+            changed.append("rules")
+        if settings.llm_provider is not None:
+            config.router.provider = settings.llm_provider
+            changed.append("llm_provider")
+        if settings.llm_model is not None:
+            config.router.model = settings.llm_model
+            changed.append("llm_model")
+        if settings.llm_base_url is not None:
+            config.router.base_url = settings.llm_base_url
+            changed.append("llm_base_url")
+        if settings.llmrouter_name is not None:
+            config.router.llmrouter_name = settings.llmrouter_name
+            changed.append("llmrouter_name")
 
         # Persist to YAML config file
         saved = False
@@ -131,6 +163,18 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
                     data["router"] = {}
                 if settings.strategy:
                     data["router"]["strategy"] = settings.strategy
+                if settings.rules is not None:
+                    data["router"]["rules"] = settings.rules
+                if settings.llm_provider is not None:
+                    data["router"]["provider"] = settings.llm_provider
+                if settings.llm_model is not None:
+                    data["router"]["model"] = settings.llm_model
+                if settings.llm_base_url is not None:
+                    data["router"]["base_url"] = settings.llm_base_url
+                if settings.llmrouter_name is not None:
+                    if "llmrouter" not in data["router"]:
+                        data["router"]["llmrouter"] = {}
+                    data["router"]["llmrouter"]["name"] = settings.llmrouter_name
                 with open(config_path, "w", encoding="utf-8") as f:
                     yaml.safe_dump(data, f, default_flow_style=False, allow_unicode=True)
                 saved = True
