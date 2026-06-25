@@ -128,6 +128,8 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
         llm_model: Optional[str] = None
         llm_base_url: Optional[str] = None
         llmrouter_name: Optional[str] = None
+        llmrouter_config: Optional[str] = None
+        llmrouter_model_path: Optional[str] = None
 
     @app.post("/dashboard/api/settings")
     async def api_update_settings(settings: SettingsUpdate):
@@ -152,6 +154,12 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
         if settings.llmrouter_name is not None:
             config.router.llmrouter_name = settings.llmrouter_name
             changed.append("llmrouter_name")
+        if settings.llmrouter_config is not None:
+            config.router.llmrouter_config = settings.llmrouter_config
+            changed.append("llmrouter_config")
+        if settings.llmrouter_model_path is not None:
+            config.router.llmrouter_model_path = settings.llmrouter_model_path
+            changed.append("llmrouter_model_path")
 
         # Persist to YAML config file
         saved = False
@@ -175,6 +183,14 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
                     if "llmrouter" not in data["router"]:
                         data["router"]["llmrouter"] = {}
                     data["router"]["llmrouter"]["name"] = settings.llmrouter_name
+                if settings.llmrouter_config is not None:
+                    if "llmrouter" not in data["router"]:
+                        data["router"]["llmrouter"] = {}
+                    data["router"]["llmrouter"]["config_path"] = settings.llmrouter_config
+                if settings.llmrouter_model_path is not None:
+                    if "llmrouter" not in data["router"]:
+                        data["router"]["llmrouter"] = {}
+                    data["router"]["llmrouter"]["model_path"] = settings.llmrouter_model_path
                 with open(config_path, "w", encoding="utf-8") as f:
                     yaml.safe_dump(data, f, default_flow_style=False, allow_unicode=True)
                 saved = True

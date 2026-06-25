@@ -419,14 +419,17 @@ class XiaooRouter:
                 _safe_log(f"[Memory] Warning: failed to initialize memory bank: {error}")
                 self._memory_bank = None
 
-        if config.router.strategy == "llmrouter":
-            router_name = config.router.llmrouter_name
-            if router_name:
-                self._llmrouter_adapter = LLMRouterAdapter(
-                    router_name=router_name,
-                    config_path=config.router.llmrouter_config,
-                    model_path=config.router.llmrouter_model_path,
-                )
+    def _ensure_llmrouter_adapter(self) -> None:
+        """Lazy-init LLMRouter adapter from current config."""
+        router_name = self.config.router.llmrouter_name
+        if not router_name:
+            _safe_log("[Router] No llmrouter_name configured for llmrouter strategy")
+            return
+        self._llmrouter_adapter = LLMRouterAdapter(
+            router_name=router_name,
+            config_path=self.config.router.llmrouter_config,
+            model_path=self.config.router.llmrouter_model_path,
+        )
 
     async def select_model(self, query: str, user: Optional[str] = None) -> str:
         models = list(self.config.llms.keys())
@@ -454,6 +457,7 @@ class XiaooRouter:
             return selected
 
         if strategy == "llmrouter":
+            self._ensure_llmrouter_adapter()
             if self._llmrouter_adapter:
                 selected = self._llmrouter_adapter.route(query, models)
                 _safe_log(

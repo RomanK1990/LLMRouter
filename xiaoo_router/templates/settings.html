@@ -113,6 +113,22 @@ async function applyStrategy() {
   }
   if (rules.length > 0) body.rules = rules;
 
+  // LLM strategy fields
+  const llmProv = document.getElementById('llm-provider').value.trim();
+  const llmModel = document.getElementById('llm-model').value.trim();
+  const llmUrl = document.getElementById('llm-url').value.trim();
+  if (llmProv) body.llm_provider = llmProv;
+  if (llmModel) body.llm_model = llmModel;
+  if (llmUrl) body.llm_base_url = llmUrl;
+
+  // LLMRouter fields
+  const mlrName = document.getElementById('mlr-name').value.trim();
+  const mlrConf = document.getElementById('mlr-config').value.trim();
+  const mlrPath = document.getElementById('mlr-model').value.trim();
+  if (mlrName) body.llmrouter_name = mlrName;
+  if (mlrConf) body.llmrouter_config = mlrConf;
+  if (mlrPath) body.llmrouter_model_path = mlrPath;
+
   const r = await fetch('/dashboard/api/settings', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify(body)
