@@ -100,6 +100,14 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
             raise HTTPException(status_code=404, detail="Call not found")
         return record
 
+    @app.get("/dashboard/api/settings/current")
+    async def api_get_current_settings():
+        return {
+            "strategy": config.router.strategy,
+            "host": config.host,
+            "port": config.port,
+        }
+
     class SettingsUpdate(BaseModel):
         strategy: Optional[str] = None
         model: Optional[str] = None

@@ -117,5 +117,14 @@ function addRule() {
   document.getElementById('rules-list').appendChild(div);
 }
 
+async function initSettings() {
+  const r = await fetch('/dashboard/api/settings/current');
+  const d = await r.json();
+  const sel = document.getElementById('strategy-select');
+  sel.value = d.strategy;
+  previewStrategy();
+}
+
 loadModels();
+initSettings();
 </script>
