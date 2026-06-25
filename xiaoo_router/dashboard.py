@@ -1,0 +1,158 @@
+"""
+Dashboard Routes
+================
+Web UI routes for the Xiaoo Router dashboard.
+
+Pages:
+  /dashboard              — main dashboard with stats
+  /dashboard/calls        — call history table
+  /dashboard/calls/{id}   — call detail page
+  /dashboard/settings     — router strategy & model config
+
+API:
+  GET  /dashboard/api/stats       — JSON stats
+  GET  /dashboard/api/calls       — JSON call list (paginated)
+  GET  /dashboard/api/calls/{id}  — JSON call detail
+  POST /dashboard/api/settings    — update router settings (runtime)
+"""
+
+from fastapi import FastAPI, Request, HTTPException
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel
+from typing import Optional
+
+from .metrics import get_metrics_store, CallRecord
+
+
+def register_dashboard_routes(app: FastAPI, config, router, backend):
+    """Register all dashboard routes on the FastAPI app."""
+    import os
+    import yaml
+
+    config_path = getattr(config, "config_path", None)
+
+    # ============================================================
+    # PAGE ROUTES
+    # ============================================================
+
+    @app.get("/dashboard", response_class=HTMLResponse)
+    async def dashboard_page(request: Request):
+        return _render_template("dashboard.html", {
+            "title": "Dashboard",
+            "config": config,
+        })
+
+    @app.get("/dashboard/calls", response_class=HTMLResponse)
+    async def calls_page(request: Request, page: int = 1, model: str = ""):
+        return _render_template("calls.html", {
+            "title": "Call History",
+            "config": config,
+            "page": page,
+            "filter_model": model,
+        })
+
+    @app.get("/dashboard/calls/{call_id}", response_class=HTMLResponse)
+    async def call_detail_page(request: Request, call_id: str):
+        return _render_template("detail.html", {
+            "title": f"Call {call_id}",
+            "config": config,
+            "call_id": call_id,
+        })
+
+    @app.get("/dashboard/settings", response_class=HTMLResponse)
+    async def settings_page(request: Request):
+        return _render_template("settings.html", {
+            "title": "Settings",
+            "config": config,
+        })
+
+    # ============================================================
+    # API ROUTES
+    # ============================================================
+
+    @app.get("/dashboard/api/stats")
+    async def api_stats():
+        store = get_metrics_store()
+        return store.stats()
+
+    @app.get("/dashboard/api/calls")
+    async def api_calls(page: int = 1, limit: int = 50, model: str = ""):
+        store = get_metrics_store()
+        all_records = store.get_all(limit=10000)
+        if model:
+            all_records = [r for r in all_records if r["model"] == model]
+        total = len(all_records)
+        start = (page - 1) * limit
+        end = start + limit
+        return {
+            "calls": all_records[start:end],
+            "total": total,
+            "page": page,
+            "pages": max(1, (total + limit - 1) // limit),
+            "models": list(config.llms.keys()),
+        }
+
+    @app.get("/dashboard/api/calls/{call_id}")
+    async def api_call_detail(call_id: str):
+        store = get_metrics_store()
+        record = store.get_by_id(call_id)
+        if not record:
+            raise HTTPException(status_code=404, detail="Call not found")
+        return record
+
+    class SettingsUpdate(BaseModel):
+        strategy: Optional[str] = None
+        model: Optional[str] = None
+
+    @app.post("/dashboard/api/settings")
+    async def api_update_settings(settings: SettingsUpdate):
+        changed = []
+        if settings.strategy:
+            config.router.strategy = settings.strategy
+            changed.append(f"strategy={settings.strategy}")
+        if settings.model:
+            changed.append(f"model={settings.model}")
+
+        # Persist to YAML config file
+        saved = False
+        if config_path and os.path.exists(config_path):
+            try:
+                with open(config_path, "r", encoding="utf-8") as f:
+                    data = yaml.safe_load(f) or {}
+                if "router" not in data:
+                    data["router"] = {}
+                if settings.strategy:
+                    data["router"]["strategy"] = settings.strategy
+                with open(config_path, "w", encoding="utf-8") as f:
+                    yaml.safe_dump(data, f, default_flow_style=False, allow_unicode=True)
+                saved = True
+            except Exception as e:
+                print(f"[Dashboard] Failed to persist config: {e}")
+
+        return {"ok": True, "changed": changed, "saved": saved}
+
+
+# ============================================================
+# Minimal template engine (no Jinja2 dependency)
+# ============================================================
+
+import os
+
+_TEMPLATES: dict = {}
+
+def _load_template(name: str) -> str:
+    if name not in _TEMPLATES:
+        path = os.path.join(os.path.dirname(__file__), "templates", name)
+        with open(path, "r", encoding="utf-8") as f:
+            _TEMPLATES[name] = f.read()
+    return _TEMPLATES[name]
+
+
+def _render_template(name: str, context: dict) -> str:
+    base = _load_template("base.html")
+    content = _load_template(name)
+    html = base.replace("{{ CONTENT }}", content)
+    for key, value in context.items():
+        if isinstance(value, str):
+            html = html.replace("{{ " + key + " }}", value)
+    return html

@@ -1,0 +1,51 @@
+<h1>Call <span id="call-id"></span></h1>
+
+<div class="card" id="detail-card">
+  <div id="loading" style="color:var(--text2)">Loading...</div>
+</div>
+
+<script>
+const callId = window.location.pathname.split('/').pop();
+
+async function load() {
+  const r = await fetch('/dashboard/api/calls/' + callId);
+  if (!r.ok) { document.getElementById('loading').textContent = 'Call not found'; return; }
+  const c = await r.json();
+  document.getElementById('call-id').textContent = c.id;
+
+  document.getElementById('detail-card').innerHTML = `
+    <div class="row" style="margin-bottom:20px">
+      <div class="col">
+        <div class="form-group"><label>Time</label><div class="mono">${c.ts}</div></div>
+        <div class="form-group"><label>Model</label><div><span class="model-badge">${c.model}</span></div></div>
+        <div class="form-group"><label>Strategy</label><div>${c.strategy}</div></div>
+      </div>
+      <div class="col">
+        <div class="form-group"><label>Prompt Tokens</label><div>${c.prompt_tokens.toLocaleString()}</div></div>
+        <div class="form-group"><label>Completion Tokens</label><div>${c.completion_tokens.toLocaleString()}</div></div>
+        <div class="form-group"><label>Reasoning Tokens</label><div>${c.reasoning_tokens.toLocaleString()}</div></div>
+        <div class="form-group"><label>Cache Tokens</label><div>Hit: ${c.cache_hit_tokens} / Created: ${c.cache_creation_tokens}</div></div>
+      </div>
+      <div class="col">
+        <div class="form-group"><label>Latency</label><div>${c.latency_ms.toFixed(0)} ms</div></div>
+        <div class="form-group"><label>Cost</label><div>$${c.cost_usd.toFixed(6)}</div></div>
+        <div class="form-group"><label>User</label><div>${c.user || '—'}</div></div>
+        <div class="form-group"><label>Status</label><div><span class="model-badge ${c.error ? 'error-badge' : ''}">${c.error ? 'ERROR' : 'OK'}</span></div></div>
+      </div>
+    </div>
+    ${c.error ? `<div class="form-group"><label>Error</label><div style="color:var(--red)">${c.error}</div></div>` : ''}
+
+    <div style="margin-top:24px">
+      <h3 style="margin-bottom:8px">Query</h3>
+      <pre class="code-block">${c.query}</pre>
+    </div>
+
+    <div style="margin-top:24px">
+      <h3 style="margin-bottom:8px">Response</h3>
+      <pre class="code-block">${c.response || '(empty)'}</pre>
+    </div>
+  `;
+}
+
+load();
+</script>

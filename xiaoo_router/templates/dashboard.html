@@ -1,0 +1,96 @@
+<h1>Dashboard</h1>
+
+<div class="stats-grid" id="stats-grid">
+  <div class="stat-card stat-blue"><div class="stat-label">Total Calls</div><div class="stat-value" id="s-calls">—</div></div>
+  <div class="stat-card stat-green"><div class="stat-label">Prompt Tokens</div><div class="stat-value" id="s-prompt">—</div></div>
+  <div class="stat-card stat-green"><div class="stat-label">Completion Tokens</div><div class="stat-value" id="s-completion">—</div></div>
+  <div class="stat-card stat-yellow"><div class="stat-label">Reasoning Tokens</div><div class="stat-value" id="s-reasoning">—</div></div>
+  <div class="stat-card"><div class="stat-label">Avg Latency</div><div class="stat-value" id="s-latency">—</div></div>
+  <div class="stat-card"><div class="stat-label">Total Cost</div><div class="stat-value" id="s-cost">—</div></div>
+  <div class="stat-card stat-blue"><div class="stat-label">Cache Hit Rate</div><div class="stat-value" id="s-cache">—</div></div>
+  <div class="stat-card stat-red"><div class="stat-label">Errors</div><div class="stat-value" id="s-errors">—</div></div>
+</div>
+
+<div class="row">
+  <div class="col">
+    <div class="card">
+      <h3>Usage by Model</h3>
+      <div id="model-chart"></div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="card">
+      <h3>Strategy Distribution</h3>
+      <div id="strategy-chart"></div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Recent Calls</h3>
+  <table>
+    <thead><tr><th>Time</th><th>Model</th><th>Query</th><th>Tokens</th><th>Latency</th><th>Cost</th></tr></thead>
+    <tbody id="recent-table"></tbody>
+  </table>
+</div>
+
+<script>
+async function load() {
+  const r = await fetch('/dashboard/api/stats');
+  const s = await r.json();
+
+  document.getElementById('s-calls').textContent = s.total_calls.toLocaleString();
+  document.getElementById('s-prompt').textContent = s.total_prompt_tokens.toLocaleString();
+  document.getElementById('s-completion').textContent = s.total_completion_tokens.toLocaleString();
+  document.getElementById('s-reasoning').textContent = s.total_reasoning_tokens.toLocaleString();
+  document.getElementById('s-latency').textContent = s.avg_latency_ms + ' ms';
+  document.getElementById('s-cost').textContent = '$' + s.total_cost_usd.toFixed(4);
+  document.getElementById('s-cache').textContent = s.cache_hit_rate + '%';
+  document.getElementById('s-errors').textContent = s.errors_total + ' (' + s.error_rate + '%)';
+
+  // Model chart
+  let mc = '';
+  const maxModel = Math.max(1, ...Object.values(s.by_model).map(m => m.calls));
+  for (const [name, data] of Object.entries(s.by_model)) {
+    const pct = (data.calls / s.total_calls * 100).toFixed(1);
+    mc += `<div style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+        <span><span class="model-badge">${name}</span></span>
+        <span>${data.calls} calls &middot; ${data.tokens.toLocaleString()} tok &middot; $${data.cost.toFixed(4)}</span>
+      </div>
+      <div class="bar"><div class="bar-fill" style="width:${data.calls/maxModel*100}%"></div></div>
+    </div>`;
+  }
+  document.getElementById('model-chart').innerHTML = mc || '<div style="color:var(--text2)">No data</div>';
+
+  // Strategy chart
+  let sc = '';
+  for (const [name, count] of Object.entries(s.by_strategy)) {
+    const pct = (count / s.total_calls * 100).toFixed(1);
+    sc += `<div style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+        <span>${name}</span><span>${count} (${pct}%)</span>
+      </div>
+      <div class="bar"><div class="bar-fill" style="width:${count/s.total_calls*100}%;background:var(--green)"></div></div>
+    </div>`;
+  }
+  document.getElementById('strategy-chart').innerHTML = sc || '<div style="color:var(--text2)">No data</div>';
+
+  // Recent calls
+  let rows = '';
+  for (const c of s.last_calls) {
+    rows += `<tr>
+      <td class="mono">${c.ts.slice(11,19)}</td>
+      <td><a href="/dashboard/calls/${c.id}" class="call-link">${c.model}</a></td>
+      <td>${c.query.slice(0,60)}${c.query.length>60?'...':''}</td>
+      <td>${c.tokens.toLocaleString()}</td>
+      <td>${c.latency_ms.toFixed(0)} ms</td>
+      <td>$${c.cost_usd.toFixed(4)}</td>
+    </tr>`;
+  }
+  document.getElementById('recent-table').innerHTML = rows || '<tr><td colspan="6" style="color:var(--text2)">No calls yet</td></tr>';
+}
+
+load();
+setInterval(load, 10000);
+</script>

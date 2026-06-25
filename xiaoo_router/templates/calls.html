@@ -1,0 +1,67 @@
+<h1>Call History</h1>
+
+<div class="card">
+  <div style="display:flex;gap:12px;align-items:center;margin-bottom:16px">
+    <div class="form-group" style="margin-bottom:0">
+      <label>Filter by Model</label>
+      <select id="model-filter" onchange="loadPage(1)">
+        <option value="">All models</option>
+      </select>
+    </div>
+  </div>
+
+  <table>
+    <thead><tr><th>ID</th><th>Time</th><th>Model</th><th>Strategy</th><th>Query</th><th>Tokens</th><th>Latency</th><th>Cost</th><th>Status</th></tr></thead>
+    <tbody id="calls-table"></tbody>
+  </table>
+
+  <div class="pagination" id="pagination"></div>
+</div>
+
+<script>
+let currentPage = 1;
+let filterModel = '';
+
+async function loadPage(page) {
+  currentPage = page;
+  filterModel = document.getElementById('model-filter').value;
+  const r = await fetch(`/dashboard/api/calls?page=${page}&limit=50&model=${encodeURIComponent(filterModel)}`);
+  const d = await r.json();
+
+  let rows = '';
+  for (const c of d.calls) {
+    const isErr = c.error ? 'error-badge' : '';
+    rows += `<tr>
+      <td><a href="/dashboard/calls/${c.id}" class="call-link mono">${c.id}</a></td>
+      <td class="mono">${c.ts.slice(0,19)}</td>
+      <td><span class="model-badge">${c.model}</span></td>
+      <td>${c.strategy}</td>
+      <td>${c.query.slice(0,80)}${c.query.length>80?'...':''}</td>
+      <td>${(c.prompt_tokens+c.completion_tokens).toLocaleString()}</td>
+      <td>${c.latency_ms.toFixed(0)} ms</td>
+      <td>$${c.cost_usd.toFixed(4)}</td>
+      <td><span class="model-badge ${isErr}">${c.error ? 'ERROR' : 'OK'}</span></td>
+    </tr>`;
+  }
+  document.getElementById('calls-table').innerHTML = rows || '<tr><td colspan="9" style="color:var(--text2)">No calls</td></tr>';
+
+  let pag = '';
+  if (d.page > 1) pag += `<button onclick="loadPage(${d.page-1})">Prev</button>`;
+  pag += `<span>Page ${d.page} of ${d.pages} (${d.total} total)</span>`;
+  if (d.page < d.pages) pag += `<button onclick="loadPage(${d.page+1})">Next</button>`;
+  document.getElementById('pagination').innerHTML = pag;
+
+  // Populate model filter
+  const sel = document.getElementById('model-filter');
+  if (sel.options.length <= 1) {
+    for (const m of d.models) {
+      const opt = document.createElement('option');
+      opt.value = m; opt.textContent = m;
+      if (m === filterModel) opt.selected = true;
+      sel.appendChild(opt);
+    }
+  }
+}
+
+loadPage(1);
+</script>

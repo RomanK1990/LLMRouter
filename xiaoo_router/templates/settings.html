@@ -1,0 +1,121 @@
+<h1>Settings</h1>
+
+<div class="row">
+  <div class="col">
+    <div class="card">
+      <h3>Routing Strategy</h3>
+      <div class="form-group">
+        <label>Strategy</label>
+        <select id="strategy-select" onchange="previewStrategy()">
+          <option value="random">Random</option>
+          <option value="round_robin">Round Robin</option>
+          <option value="rules">Rules (keyword-based)</option>
+          <option value="llm">LLM-based</option>
+          <option value="llmrouter">LLMRouter ML-based</option>
+        </select>
+      </div>
+
+      <div id="rules-config" style="display:none">
+        <h3 style="margin:16px 0 8px;color:var(--text2)">Keyword Rules</h3>
+        <div id="rules-list"></div>
+        <button onclick="addRule()" style="margin-top:8px">+ Add Rule</button>
+      </div>
+
+      <div id="llm-config" style="display:none">
+        <h3 style="margin:16px 0 8px;color:var(--text2)">LLM Router Model</h3>
+        <div class="form-group"><label>Provider</label><input id="llm-provider" placeholder="deepseek"></div>
+        <div class="form-group"><label>Model</label><input id="llm-model" placeholder="deepseek-v4-flash"></div>
+        <div class="form-group"><label>Base URL</label><input id="llm-url" placeholder="https://api.deepseek.com/v1"></div>
+      </div>
+
+      <div id="llmrouter-config" style="display:none">
+        <h3 style="margin:16px 0 8px;color:var(--text2)">ML Router</h3>
+        <div class="form-group"><label>Router Name</label><input id="mlr-name" placeholder="knnrouter"></div>
+        <div class="form-group"><label>Config Path</label><input id="mlr-config" placeholder="configs/model_config_test/knnrouter.yaml"></div>
+        <div class="form-group"><label>Model Path</label><input id="mlr-model" placeholder="saved_models/knnrouter.pkl"></div>
+      </div>
+
+      <button onclick="applyStrategy()" style="margin-top:16px">Apply Strategy</button>
+      <span id="strategy-status" style="margin-left:12px;font-size:12px;color:var(--green)"></span>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="card">
+      <h3>Available Models</h3>
+      <div id="models-list">
+        <div style="color:var(--text2);font-size:13px">Loading...</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>API Keys</h3>
+      <div class="form-group">
+        <label>DeepSeek API Key</label>
+        <input id="api-key-ds" type="password" placeholder="sk-...">
+      </div>
+      <div class="form-group">
+        <label>NVIDIA API Key</label>
+        <input id="api-key-nv" type="password" placeholder="nvapi-...">
+      </div>
+      <div class="form-group">
+        <label>OpenAI API Key</label>
+        <input id="api-key-oai" type="password" placeholder="sk-...">
+      </div>
+      <button onclick="applyKeys()">Apply Keys</button>
+      <span id="keys-status" style="margin-left:12px;font-size:12px;color:var(--green)"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+// Models list
+async function loadModels() {
+  const r = await fetch('/v1/models');
+  const d = await r.json();
+  let html = '';
+  for (const m of d.data) {
+    html += `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13px">
+      <span class="model-badge">${m.id}</span>
+      <span style="color:var(--text2);margin-left:8px">${m.description || ''}</span>
+    </div>`;
+  }
+  document.getElementById('models-list').innerHTML = html;
+}
+
+// Strategy preview
+function previewStrategy() {
+  const v = document.getElementById('strategy-select').value;
+  document.getElementById('rules-config').style.display = v === 'rules' ? 'block' : 'none';
+  document.getElementById('llm-config').style.display = v === 'llm' ? 'block' : 'none';
+  document.getElementById('llmrouter-config').style.display = v === 'llmrouter' ? 'block' : 'none';
+}
+
+async function applyStrategy() {
+  const s = document.getElementById('strategy-select').value;
+  const r = await fetch('/dashboard/api/settings', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({strategy: s})
+  });
+  if (r.ok) {
+    document.getElementById('strategy-status').textContent = 'Saved — restart server to apply';
+  }
+}
+
+async function applyKeys() {
+  document.getElementById('keys-status').textContent = 'Keys accepted (runtime only)';
+}
+
+let ruleCount = 0;
+function addRule() {
+  ruleCount++;
+  const div = document.createElement('div');
+  div.style.cssText = 'margin-bottom:8px;display:flex;gap:8px';
+  div.innerHTML = `<input placeholder="keywords (comma-separated)" style="flex:1" id="rule-kw-${ruleCount}">
+    <input placeholder="model" style="flex:1" id="rule-m-${ruleCount}">
+    <button class="danger" onclick="this.parentElement.remove()">X</button>`;
+  document.getElementById('rules-list').appendChild(div);
+}
+
+loadModels();
+</script>

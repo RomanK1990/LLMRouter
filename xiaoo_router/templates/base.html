@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Xiaoo Router — {{ title }}</title>
+<style>
+:root {
+  --bg: #0f1117; --surface: #1a1d27; --surface2: #222533;
+  --border: #2a2d3a; --text: #e1e4ed; --text2: #8b8fa3;
+  --accent: #6366f1; --accent2: #818cf8; --green: #22c55e;
+  --red: #ef4444; --yellow: #f59e0b; --blue: #3b82f6;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+nav { width: 220px; background: var(--surface); border-right: 1px solid var(--border); padding: 20px 0; flex-shrink: 0; }
+nav h2 { font-size: 16px; padding: 0 20px 20px; color: var(--accent2); border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+nav a { display: block; padding: 10px 20px; color: var(--text2); text-decoration: none; font-size: 14px; transition: .15s; }
+nav a:hover, nav a.active { color: var(--text); background: var(--surface2); }
+main { flex: 1; padding: 32px; overflow-y: auto; }
+h1 { font-size: 22px; margin-bottom: 24px; color: var(--text); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+.card h3 { font-size: 14px; color: var(--text2); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 12px; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin-bottom: 24px; }
+.stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
+.stat-value { font-size: 28px; font-weight: 700; margin: 4px 0; }
+.stat-label { font-size: 12px; color: var(--text2); text-transform: uppercase; }
+.stat-green .stat-value { color: var(--green); }
+.stat-blue .stat-value { color: var(--blue); }
+.stat-yellow .stat-value { color: var(--yellow); }
+.stat-red .stat-value { color: var(--red); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; padding: 10px 12px; color: var(--text2); font-weight: 600; border-bottom: 1px solid var(--border); font-size: 11px; text-transform: uppercase; }
+td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+tr:hover td { background: var(--surface2); }
+a.call-link { color: var(--accent2); text-decoration: none; }
+a.call-link:hover { text-decoration: underline; }
+.model-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; background: var(--surface2); color: var(--accent2); border: 1px solid var(--border); }
+.error-badge { background: rgba(239,68,68,.15); color: var(--red); }
+.mono { font-family: JetBrains Mono, Fira Code, monospace; font-size: 12px; }
+pre.code-block { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 14px; overflow-x: auto; max-height: 400px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+.row { display: flex; gap: 20px; }
+.col { flex: 1; }
+select, input, button { background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 8px 12px; font-size: 13px; }
+button { cursor: pointer; background: var(--accent); border-color: var(--accent); font-weight: 600; }
+button:hover { background: var(--accent2); }
+button.danger { background: var(--red); border-color: var(--red); }
+.form-group { margin-bottom: 16px; }
+.form-group label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 4px; text-transform: uppercase; }
+.form-group select, .form-group input { width: 100%; max-width: 400px; }
+.pagination { margin-top: 16px; display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.pagination button { padding: 6px 12px; }
+.bar { height: 8px; border-radius: 4px; background: var(--surface2); margin-top: 6px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 4px; background: var(--accent); }
+</style>
+</head>
+<body>
+<nav>
+  <h2>&#9889; Xiaoo Router</h2>
+  <a href="/dashboard" class="{{ active_dashboard }}">Dashboard</a>
+  <a href="/dashboard/calls" class="{{ active_calls }}">Call History</a>
+  <a href="/dashboard/settings" class="{{ active_settings }}">Settings</a>
+  <a href="/health" style="margin-top:30px; border-top:1px solid var(--border); padding-top:16px;">&#8617; API Health</a>
+</nav>
+<main>
+{{ CONTENT }}
+</main>
+</body>
+</html>

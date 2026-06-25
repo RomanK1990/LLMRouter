@@ -1,65 +1,79 @@
-# ============================================================
-# OpenClaw Router — DeepSeek + Ollama
-# ============================================================
-# Запуск: llmrouter serve --config configs/xiaoo_example.yaml
-# ============================================================
-
-serve:
-  host: "0.0.0.0"
-  port: 8000
-  show_model_prefix: true
-
-router:
-  strategy: rules
-  rules:
-    - keywords: ["code", "python", "javascript", "rust", "go", "function",
-                 "debug", "algorithm", "refactor", "implement", "compile",
-                 "reason", "reasoning", "math", "logic", "complex", "analyze",
-                 "prove", "proof", "theorem", "explain deep", "architecture"]
-      model: deepseek-v4-pro
-    - keywords: ["hello", "hi", "hey", "thanks", "how are you", "test"]
-      model: qwen3:8b
-    - default: deepseek-v4-flash
-
 api_keys:
   deepseek: ${DEEPSEEK_API_KEY}
-
 llms:
   deepseek-v4-flash:
-    provider: deepseek
-    model: deepseek-v4-flash
-    base_url: https://api.deepseek.com/v1
-    provider_type: openai_compatible
     auth_mode: bearer
+    base_url: https://api.deepseek.com/v1
     chat_path: /chat/completions
-    description: "DeepSeek V4 Flash: fast, cheap, general chat (1M context)"
-    max_tokens: 8192
-    context_limit: 1_000_000
+    context_limit: 1000000
+    description: 'DeepSeek V4 Flash: fast, cheap, general chat (1M context)'
     input_price: 0.27
-    output_price: 1.10
-
-  deepseek-v4-pro:
-    provider: deepseek
-    model: deepseek-v4-pro
-    base_url: https://api.deepseek.com/v1
-    provider_type: openai_compatible
-    auth_mode: bearer
-    chat_path: /chat/completions
-    description: "DeepSeek V4 Pro: complex reasoning, math, code (1M context)"
     max_tokens: 8192
-    context_limit: 1_000_000
-    input_price: 0.55
-    output_price: 2.19
-
-  qwen3:8b:
-    provider: ollama
-    model: qwen3:8b
-    base_url: http://localhost:11434/v1
+    model: deepseek-v4-flash
+    output_price: 1.1
+    provider: deepseek
     provider_type: openai_compatible
-    auth_mode: none
+  deepseek-v4-pro:
+    auth_mode: bearer
+    base_url: https://api.deepseek.com/v1
     chat_path: /chat/completions
-    description: "Qwen3 8B local via Ollama: free, fast, simple tasks"
-    max_tokens: 4096
+    context_limit: 1000000
+    description: 'DeepSeek V4 Pro: complex reasoning, math, code (1M context)'
+    input_price: 0.55
+    max_tokens: 8192
+    model: deepseek-v4-pro
+    output_price: 2.19
+    provider: deepseek
+    provider_type: openai_compatible
+  qwen3:8b:
+    auth_mode: none
+    base_url: http://localhost:11434/v1
+    chat_path: /chat/completions
     context_limit: 32768
+    description: 'Qwen3 8B local via Ollama: free, fast, simple tasks'
     input_price: 0.0
+    max_tokens: 4096
+    model: qwen3:8b
     output_price: 0.0
+    provider: ollama
+    provider_type: openai_compatible
+router:
+  rules:
+  - keywords:
+    - code
+    - python
+    - javascript
+    - rust
+    - go
+    - function
+    - debug
+    - algorithm
+    - refactor
+    - implement
+    - compile
+    - reason
+    - reasoning
+    - math
+    - logic
+    - complex
+    - analyze
+    - prove
+    - proof
+    - theorem
+    - explain deep
+    - architecture
+    model: deepseek-v4-pro
+  - keywords:
+    - hello
+    - hi
+    - hey
+    - thanks
+    - how are you
+    - test
+    model: qwen3:8b
+  - default: deepseek-v4-flash
+  strategy: round_robin
+serve:
+  host: 0.0.0.0
+  port: 8000
+  show_model_prefix: true

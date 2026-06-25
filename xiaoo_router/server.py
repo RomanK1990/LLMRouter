@@ -14,11 +14,12 @@ import json
 import os
 import re
 import sys
+import time
 from typing import AsyncGenerator, Optional, Dict, Any, List
 
 try:
     from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-    from fastapi.responses import StreamingResponse
+    from fastapi.responses import StreamingResponse, JSONResponse
     from pydantic import BaseModel
     import httpx
     import uvicorn
@@ -29,9 +30,13 @@ except ImportError:
 try:
     from .config import XiaooConfig, LLMConfig, MODELS_WITHOUT_SYSTEM_ROLE, MODEL_CONTEXT_LIMITS
     from .routers import XiaooRouter, _safe_log
+    from .metrics import get_metrics_store, CallRecord
+    from .dashboard import register_dashboard_routes
 except ImportError:
     from config import XiaooConfig, LLMConfig, MODELS_WITHOUT_SYSTEM_ROLE, MODEL_CONTEXT_LIMITS
     from routers import XiaooRouter, _safe_log
+    from metrics import get_metrics_store, CallRecord
+    from dashboard import register_dashboard_routes
 
 
 # ============================================================
@@ -385,6 +390,9 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
     router = XiaooRouter(config)
     backend = LLMBackend(config)
 
+    # Register dashboard
+    register_dashboard_routes(app, config, router, backend)
+
     @app.get("/health")
     async def health():
         return {"status": "ok", "strategy": config.router.strategy, "llms": list(config.llms.keys())}
@@ -401,6 +409,7 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
 
     @app.post("/v1/chat/completions")
     async def chat_completions(request: ChatRequest):
+        t_start = time.time()
         print("============\n")
         messages = []
         for message in request.messages:
@@ -435,11 +444,31 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
             selected_model = request.model
             print(f"[Specified] Query: '{user_query}' -> {selected_model}")
 
+        # Resolve price for cost calculation
+        llm_cfg = config.llms.get(selected_model)
+        price_input = float(getattr(llm_cfg, "input_price", 0) or 0)
+        price_output = float(getattr(llm_cfg, "output_price", 0) or 0)
+
         if request.stream:
+            stream_model = selected_model
+            stream_strategy = config.router.strategy
+            stream_user = request.user
+            stream_price_in = price_input
+            stream_price_out = price_output
+            stream_t_start = t_start
+
             async def generate():
                 prefix_sent = False
                 content_buffer = ""
                 buffered_chunks = []
+
+                prompt_tokens = 0
+                completion_tokens = 0
+                reasoning_tokens = 0
+                cache_hit_tokens = 0
+                cache_creation_tokens = 0
+                response_text = ""
+                stream_error = ""
 
                 def flush_buffered_prefix() -> Optional[str]:
                     nonlocal prefix_sent, content_buffer, buffered_chunks
@@ -451,7 +480,7 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
                         first_json = first[6:] if first.startswith("data: ") else first
                         first_data = json.loads(first_json.strip())
                         if first_data.get("choices") and first_data["choices"][0].get("delta"):
-                            first_data["choices"][0]["delta"]["content"] = f"[{selected_model}] " + content_buffer
+                            first_data["choices"][0]["delta"]["content"] = f"[{stream_model}] " + content_buffer
                             prefix_sent = True
                             buffered_chunks = []
                             return f"data: {json.dumps(first_data)}\n\n"
@@ -462,12 +491,33 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
                 try:
                     prefix_disabled = False
                     stream_gen = await backend.call(
-                        selected_model, messages, request.max_tokens,
+                        stream_model, messages, request.max_tokens,
                         request.temperature, stream=True,
                         tools=request.tools, tool_choice=request.tool_choice,
                         stream_options=request.stream_options,
                     )
                     async for chunk in stream_gen:
+                        # Capture usage tokens and response text
+                        try:
+                            if chunk.startswith("data: ") and "[DONE]" not in chunk:
+                                raw = chunk[6:].strip()
+                                if raw:
+                                    data = json.loads(raw)
+                                    usage = data.get("usage", {}) or {}
+                                    if usage.get("prompt_tokens") or usage.get("completion_tokens"):
+                                        prompt_tokens = usage.get("prompt_tokens", prompt_tokens) or prompt_tokens
+                                        completion_tokens = usage.get("completion_tokens", completion_tokens) or completion_tokens
+                                        cd = usage.get("completion_tokens_details", {}) or {}
+                                        reasoning_tokens = cd.get("reasoning_tokens", 0) or reasoning_tokens
+                                    choices = data.get("choices", [])
+                                    if choices:
+                                        delta = choices[0].get("delta", {}) or {}
+                                        c = delta.get("content", "")
+                                        if isinstance(c, str) and c:
+                                            response_text += c
+                        except:
+                            pass
+
                         if not config.show_model_prefix:
                             yield chunk
                             continue
@@ -542,7 +592,7 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
                                                 first = buffered_chunks[0]
                                                 first_data = json.loads(first[6:] if first.startswith("data: ") else first)
                                                 if first_data.get("choices") and first_data["choices"][0].get("delta"):
-                                                    first_data["choices"][0]["delta"]["content"] = f"[{selected_model}] " + content_buffer
+                                                    first_data["choices"][0]["delta"]["content"] = f"[{stream_model}] " + content_buffer
                                                     yield f"data: {json.dumps(first_data)}\n\n"
                                                     prefix_sent = True
                                                     buffered_chunks = []
@@ -554,8 +604,28 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
                             except:
                                 yield chunk
                 except Exception as e:
+                    stream_error = str(e)
                     print(f"[Stream Error] {type(e).__name__}: {e}")
                     yield f'data: {json.dumps({"error": str(e)})}\n\n'
+                finally:
+                    latency = (time.time() - stream_t_start) * 1000
+                    cost = (prompt_tokens / 1_000_000 * stream_price_in +
+                            completion_tokens / 1_000_000 * stream_price_out)
+                    get_metrics_store().add(CallRecord(
+                        query=user_query,
+                        model=stream_model,
+                        strategy=stream_strategy,
+                        response=response_text[:2000],
+                        prompt_tokens=prompt_tokens,
+                        completion_tokens=completion_tokens,
+                        reasoning_tokens=reasoning_tokens,
+                        cache_hit_tokens=cache_hit_tokens,
+                        cache_creation_tokens=cache_creation_tokens,
+                        latency_ms=round(latency, 1),
+                        cost_usd=round(cost, 6),
+                        error=stream_error,
+                        user=stream_user,
+                    ))
 
             return StreamingResponse(generate(), media_type="text/event-stream")
 
@@ -574,6 +644,30 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
                     message["content"] = f"[{selected_model}] {content}"
 
             result["model"] = selected_model
+
+            # Record call
+            latency = (time.time() - t_start) * 1000
+            usage = result.get("usage", {}) or {}
+            prompt_tokens = usage.get("prompt_tokens", 0)
+            completion_tokens = usage.get("completion_tokens", 0)
+            cost = (prompt_tokens / 1_000_000 * price_input +
+                    completion_tokens / 1_000_000 * price_output)
+            response_text = ""
+            if result.get("choices"):
+                response_text = result["choices"][0].get("message", {}).get("content", "") or ""
+
+            get_metrics_store().add(CallRecord(
+                query=user_query,
+                model=selected_model,
+                strategy=config.router.strategy,
+                response=str(response_text)[:2000],
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                latency_ms=round(latency, 1),
+                cost_usd=round(cost, 6),
+                user=request.user,
+            ))
+
             return result
 
     @app.get("/")
@@ -586,7 +680,8 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
             "endpoints": {
                 "chat": "POST /v1/chat/completions",
                 "models": "GET /v1/models",
-                "health": "GET /health"
+                "health": "GET /health",
+                "dashboard": "GET /dashboard",
             }
         }
 
