@@ -81,10 +81,7 @@ router:
     - how are you
     - test
     model: qwen3:8b
-  - keywords:
-    - llm
-    model: qwen3:8b
-  strategy: llmrouter
+  strategy: rules
 serve:
   host: 0.0.0.0
   port: 8000

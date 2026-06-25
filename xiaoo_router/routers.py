@@ -237,7 +237,6 @@ User query: {query}"""
             body = {
                 "model": model_id,
                 "messages": [{"role": "user", "content": prompt}],
-                "max_tokens": 50,
                 "temperature": 0,
             }
 
@@ -255,6 +254,7 @@ User query: {query}"""
             result = response.json()
             full_response = result["choices"][0]["message"]["content"].strip()
             choice = full_response.lower()
+            reasoning = f"[ROUTING PROMPT]\n{prompt}\n\n[ROUTING RESPONSE]\n{full_response}"
 
             choice = choice.strip('`"\'.,!?\n\r\t ')
             choice = choice.split("\n")[0]
