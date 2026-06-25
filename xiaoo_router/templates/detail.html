@@ -34,6 +34,10 @@ async function load() {
       </div>
     </div>
     ${c.error ? `<div class="form-group"><label>Error</label><div style="color:var(--red)">${c.error}</div></div>` : ''}
+    ${c.llm_reasoning ? `<div style="margin-top:24px">
+      <h3 style="margin-bottom:8px;color:var(--accent2)">LLM Reasoning <span style="font-size:11px;color:var(--text2)">(routing decision)</span></h3>
+      <pre class="code-block" style="border-color:var(--accent)">${c.llm_reasoning}</pre>
+    </div>` : ''}
 
     <div style="margin-top:24px">
       <h3 style="margin-bottom:8px">Query</h3>

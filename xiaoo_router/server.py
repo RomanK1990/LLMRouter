@@ -444,6 +444,9 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
             selected_model = request.model
             print(f"[Specified] Query: '{user_query}' -> {selected_model}")
 
+        # Capture LLM reasoning if available
+        llm_reasoning = getattr(router, '_last_llm_reasoning', '')
+
         # Resolve price for cost calculation
         llm_cfg = config.llms.get(selected_model)
         price_input = float(getattr(llm_cfg, "input_price", 0) or 0)
@@ -625,6 +628,7 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
                         cost_usd=round(cost, 6),
                         error=stream_error,
                         user=stream_user,
+                        llm_reasoning=llm_reasoning,
                     ))
 
             return StreamingResponse(generate(), media_type="text/event-stream")
@@ -666,6 +670,7 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
                 latency_ms=round(latency, 1),
                 cost_usd=round(cost, 6),
                 user=request.user,
+                llm_reasoning=llm_reasoning,
             ))
 
             return result

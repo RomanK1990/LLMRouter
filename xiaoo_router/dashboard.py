@@ -190,14 +190,10 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
 
 import os
 
-_TEMPLATES: dict = {}
-
 def _load_template(name: str) -> str:
-    if name not in _TEMPLATES:
-        path = os.path.join(os.path.dirname(__file__), "templates", name)
-        with open(path, "r", encoding="utf-8") as f:
-            _TEMPLATES[name] = f.read()
-    return _TEMPLATES[name]
+    path = os.path.join(os.path.dirname(__file__), "templates", name)
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read()
 
 
 def _render_template(name: str, context: dict) -> str:

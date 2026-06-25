@@ -24,7 +24,7 @@ class CallRecord:
         "id", "ts", "query", "model", "strategy", "response",
         "prompt_tokens", "completion_tokens", "reasoning_tokens",
         "cache_hit_tokens", "cache_creation_tokens",
-        "latency_ms", "cost_usd", "error", "user",
+        "latency_ms", "cost_usd", "error", "user", "llm_reasoning",
     )
 
     def __init__(
@@ -45,6 +45,7 @@ class CallRecord:
         cost_usd: float = 0.0,
         error: str = "",
         user: Optional[str] = None,
+        llm_reasoning: str = "",
     ):
         self.id = id
         self.ts = ts or _utc_now()
@@ -61,6 +62,7 @@ class CallRecord:
         self.cost_usd = cost_usd
         self.error = error
         self.user = user
+        self.llm_reasoning = llm_reasoning
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -79,6 +81,7 @@ class CallRecord:
             "cost_usd": self.cost_usd,
             "error": self.error,
             "user": self.user or "",
+            "llm_reasoning": self.llm_reasoning,
         }
 
     def to_detail_dict(self) -> Dict[str, Any]:

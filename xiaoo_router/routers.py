@@ -124,8 +124,9 @@ async def select_by_llm(
     config: XiaooConfig,
     *,
     memory_items: Optional[List[Dict[str, Any]]] = None,
-) -> str:
-    """LLM-based routing using an LLM to decide."""
+) -> tuple:
+    """LLM-based routing using an LLM to decide.
+    Returns (model_name, reasoning_text)."""
     router = config.router
     provider = router.provider or "openai"
     base_url = router.base_url or "https://api.openai.com/v1"
@@ -136,7 +137,7 @@ async def select_by_llm(
     api_key = config.get_api_key(provider)
     if auth_mode == "bearer" and not api_key:
         _safe_log(f"[Router] Warning: No API key for {provider}, using random")
-        return random.choice(models)
+        return random.choice(models), ""
 
     model_descriptions = []
     for name in models:
@@ -206,27 +207,28 @@ User query: {query}"""
 
             if response.status_code != 200:
                 _safe_log(f"[Router] LLM API error: {response.status_code}")
-                return models[0]
+                return models[0], ""
 
             result = response.json()
-            choice = result["choices"][0]["message"]["content"].strip().lower()
+            full_response = result["choices"][0]["message"]["content"].strip()
+            choice = full_response.lower()
 
             choice = choice.strip('`"\'.,!?\n\r\t ')
             choice = choice.split("\n")[0]
             choice = choice.split()[0] if choice.split() else choice
 
             if choice in models:
-                return choice
+                return choice, full_response
 
             for model_name in models:
                 if model_name.lower() in choice or choice in model_name.lower():
-                    return model_name
+                    return model_name, full_response
 
-            return models[0]
+            return models[0], full_response
 
     except Exception as error:  # pragma: no cover
         _safe_log(f"[Router] LLM error: {error}")
-        return models[0]
+        return models[0], ""
 
 
 # ============================================================
@@ -404,6 +406,7 @@ class XiaooRouter:
         self.config = config
         self._llmrouter_adapter: Optional[LLMRouterAdapter] = None
         self._memory_bank: Optional[MemoryBank] = None
+        self._last_llm_reasoning: str = ""
 
         if getattr(config, "memory", None) and getattr(config.memory, "enabled", False):
             try:
@@ -473,7 +476,8 @@ class XiaooRouter:
                 except Exception as error:  # pragma: no cover
                     _safe_log(f"[Memory] Warning: retrieve failed: {error}")
 
-            selected = await select_by_llm(query, models, self.config, memory_items=memory_items)
+            selected, reasoning = await select_by_llm(query, models, self.config, memory_items=memory_items)
+            self._last_llm_reasoning = reasoning
             _safe_log(f"[Router] Strategy=llm -> {selected}")
             self.record_route(query, selected, user=user)
             return selected
