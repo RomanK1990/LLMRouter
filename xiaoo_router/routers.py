@@ -118,6 +118,49 @@ def select_by_round_robin(models: List[str]) -> str:
     return selected
 
 
+def _parse_size(size_str: str) -> float:
+    """Parse '8B', '671B', '70B' etc into numeric billions. Returns 0 on failure."""
+    s = str(size_str).strip().upper()
+    if not s:
+        return 0.0
+    try:
+        if s.endswith("B"):
+            return float(s[:-1])
+        if s.endswith("M"):
+            return float(s[:-1]) / 1000
+        return float(s)
+    except ValueError:
+        return 0.0
+
+
+def select_by_smallest(models: List[str], config: XiaooConfig) -> str:
+    """Route to the model with smallest size field."""
+    best = None
+    best_size = float("inf")
+    for name in models:
+        llm_cfg = config.llms.get(name)
+        size = _parse_size(getattr(llm_cfg, "size", "")) if llm_cfg else 0.0
+        if size <= 0:
+            continue
+        if size < best_size:
+            best_size = size
+            best = name
+    return best or models[0]
+
+
+def select_by_largest(models: List[str], config: XiaooConfig) -> str:
+    """Route to the model with largest size field."""
+    best = None
+    best_size = -1.0
+    for name in models:
+        llm_cfg = config.llms.get(name)
+        size = _parse_size(getattr(llm_cfg, "size", "")) if llm_cfg else 0.0
+        if size > best_size:
+            best_size = size
+            best = name
+    return best or models[0]
+
+
 async def select_by_llm(
     query: str,
     models: List[str],
@@ -456,6 +499,16 @@ class XiaooRouter:
             _safe_log(f"[Router] Strategy=round_robin -> {selected}")
             return selected
 
+        if strategy == "smallest_llm":
+            selected = select_by_smallest(models, self.config)
+            _safe_log(f"[Router] Strategy=smallest_llm -> {selected}")
+            return selected
+
+        if strategy == "largest_llm":
+            selected = select_by_largest(models, self.config)
+            _safe_log(f"[Router] Strategy=largest_llm -> {selected}")
+            return selected
+
         if strategy == "llmrouter":
             self._ensure_llmrouter_adapter()
             if self._llmrouter_adapter:
@@ -503,7 +556,7 @@ class XiaooRouter:
             _safe_log(f"[Memory] Warning: store failed: {error}")
 
     def get_available_routers(self) -> List[str]:
-        available = ["rules", "random", "round_robin", "llm"]
+        available = ["rules", "random", "round_robin", "smallest_llm", "largest_llm", "llm"]
         available.extend(["randomrouter", "thresholdrouter"])
         try:
             from llmrouter.cli.router_inference import ROUTER_REGISTRY

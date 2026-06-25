@@ -13,6 +13,7 @@ llms:
     output_price: 1.1
     provider: deepseek
     provider_type: openai_compatible
+    size: 671B
   deepseek-v4-pro:
     auth_mode: bearer
     base_url: https://api.deepseek.com/v1
@@ -25,6 +26,7 @@ llms:
     output_price: 2.19
     provider: deepseek
     provider_type: openai_compatible
+    size: 671B
   qwen3:8b:
     auth_mode: none
     base_url: http://localhost:11434/v1
@@ -37,7 +39,15 @@ llms:
     output_price: 0.0
     provider: ollama
     provider_type: openai_compatible
+    size: 8B
 router:
+  base_url: http://localhost:11434/v1
+  llmrouter:
+    config_path: configs/model_config_test/knnrouter.yaml
+    model_path: saved_model/knnrouter.pkl
+    name: knnrouter
+  model: qwen3:8b
+  provider: ollama
   rules:
   - keywords:
     - code
@@ -71,8 +81,10 @@ router:
     - how are you
     - test
     model: qwen3:8b
-  - default: deepseek-v4-flash
-  strategy: round_robin
+  - keywords:
+    - llm
+    model: qwen3:8b
+  strategy: llmrouter
 serve:
   host: 0.0.0.0
   port: 8000

@@ -46,6 +46,7 @@ class LLMConfig:
     output_price: float = 0.0
     max_tokens: int = 4096
     context_limit: int = 32768
+    size: str = ""  # e.g. "8B", "671B", "405B"
 
 
 @dataclass
@@ -199,6 +200,7 @@ class XiaooConfig:
                 output_price=llm_config.get("output_price", 0.0),
                 max_tokens=llm_config.get("max_tokens", 4096),
                 context_limit=llm_config.get("context_limit", 32768),
+                size=str(llm_config.get("size", "")),
             )
 
         return config
