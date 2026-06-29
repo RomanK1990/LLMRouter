@@ -543,7 +543,7 @@ For more information on each subcommand, use:
         epilog="""
 Examples:
   # Start with a config file
-  llmrouter serve --config configs/xiaoo_example.yaml
+  llmrouter serve --config .configs/xiaoo_router/xiaoo_example.yaml
 
   # Use a specific LLMRouter ML-based router
   llmrouter serve --config config.yaml --router knnrouter --router-config configs/knnrouter.yaml

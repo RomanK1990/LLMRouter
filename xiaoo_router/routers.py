@@ -254,20 +254,21 @@ User query: {query}"""
             result = response.json()
             full_response = result["choices"][0]["message"]["content"].strip()
             choice = full_response.lower()
-            reasoning = f"[ROUTING PROMPT]\n{prompt}\n\n[ROUTING RESPONSE]\n{full_response}"
+            choice_reason = result["choices"][0]["message"]["reasoning_content"].strip()
+            full_reasoning = f"[ROUTING PROMPT]\n{prompt}\n\n[ROUTING RESPONSE]\n{full_response}\n[ROUTING REASON]\n{choice_reason}"
 
             choice = choice.strip('`"\'.,!?\n\r\t ')
             choice = choice.split("\n")[0]
             choice = choice.split()[0] if choice.split() else choice
 
             if choice in models:
-                return choice, full_response
+                return choice, full_reasoning
 
             for model_name in models:
                 if model_name.lower() in choice or choice in model_name.lower():
-                    return model_name, full_response
+                    return model_name, full_reasoning
 
-            return models[0], full_response
+            return models[0], full_reasoning
 
     except Exception as error:  # pragma: no cover
         _safe_log(f"[Router] LLM error: {error}")

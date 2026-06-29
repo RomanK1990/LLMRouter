@@ -4,7 +4,7 @@ Xiaoo Router Server
 OpenAI-compatible API server with intelligent LLM routing for XiaoO.
 
 Usage:
-    llmrouter serve --config configs/xiaoo_example.yaml
+    llmrouter serve --config .configs/xiaoo_router/xiaoo_example.yaml
 
 Or directly:
     python -m xiaoo_router --config config.yaml

@@ -7,8 +7,6 @@
   <div class="stat-card stat-yellow"><div class="stat-label">Reasoning Tokens</div><div class="stat-value" id="s-reasoning">—</div></div>
   <div class="stat-card"><div class="stat-label">Avg Latency</div><div class="stat-value" id="s-latency">—</div></div>
   <div class="stat-card"><div class="stat-label">Total Cost</div><div class="stat-value" id="s-cost">—</div></div>
-  <div class="stat-card stat-blue"><div class="stat-label">Cache Hit Rate</div><div class="stat-value" id="s-cache">—</div></div>
-  <div class="stat-card stat-red"><div class="stat-label">Errors</div><div class="stat-value" id="s-errors">—</div></div>
 </div>
 
 <div class="row">
@@ -45,8 +43,6 @@ async function load() {
   document.getElementById('s-reasoning').textContent = s.total_reasoning_tokens.toLocaleString();
   document.getElementById('s-latency').textContent = s.avg_latency_ms + ' ms';
   document.getElementById('s-cost').textContent = '$' + s.total_cost_usd.toFixed(4);
-  document.getElementById('s-cache').textContent = s.cache_hit_rate + '%';
-  document.getElementById('s-errors').textContent = s.errors_total + ' (' + s.error_rate + '%)';
 
   // Model chart
   let mc = '';

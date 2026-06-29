@@ -6,7 +6,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
-CONFIG_FILE="${PROJECT_DIR}/configs/xiaoo_example.yaml"
+CONFIG_FILE="${PROJECT_DIR}/.configs/xiaoo_router/xiaoo_example.yaml"
 ROUTER_LOG="/tmp/xiaoo.log"
 ROUTER_PORT=8000
 
@@ -23,7 +23,7 @@ usage() {
     echo "Usage: $0 [options]"
     echo ""
     echo "Options:"
-    echo "  -c, --config FILE     Config file path (default: configs/xiaoo_example.yaml)"
+    echo "  -c, --config FILE     Config file path (default: .configs/xiaoo_router/xiaoo_example.yaml)"
     echo "  -p, --port PORT       Router port (default: 8000)"
     echo "  -r, --router NAME     LLMRouter to use (e.g., knnrouter, randomrouter)"
     echo "  --router-config FILE  Router config file path"

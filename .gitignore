@@ -50,6 +50,9 @@ data/chatbot_arena/*.jsonl
 *.log
 routing_log.jsonl
 
+# User configs
+.configs/
+
 # Local config with real API keys
 config.local.yaml
 *.local.yaml
