@@ -2,13 +2,12 @@
 Metrics Collector
 =================
 Tracks every LLM call: model used, tokens, latency, cost, cache hits, errors.
-Stores records in-memory with optional JSONL persistence.
+Stores records in-memory with optional SQLite persistence.
 """
 
 from __future__ import annotations
 
-import json
-import time
+import sqlite3
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
@@ -92,60 +91,91 @@ class CallRecord:
 
 
 class MetricsStore:
-    """Thread-safe in-memory store for call records."""
+    """Thread-safe in-memory store for call records, persisted to SQLite."""
 
-    def __init__(self, persist_path: Optional[str] = None, max_records: int = 10000):
+    def __init__(self, db_path: Optional[str] = None, max_records: int = 10000):
         self._lock = threading.Lock()
         self._records: List[CallRecord] = []
         self._counter: int = 0
         self._max_records = max_records
-        self._persist_path = Path(persist_path) if persist_path else None
+        self._db_path = Path(db_path) if db_path else None
 
-        if self._persist_path:
-            self._persist_path.parent.mkdir(parents=True, exist_ok=True)
+        if self._db_path:
+            self._db_path.parent.mkdir(parents=True, exist_ok=True)
+            self._init_db()
             self._load_existing()
 
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(str(self._db_path))
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
+        return conn
+
+    def _init_db(self) -> None:
+        conn = self._connect()
+        try:
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS calls (
+                    id TEXT PRIMARY KEY,
+                    ts TEXT NOT NULL,
+                    query TEXT NOT NULL,
+                    model TEXT NOT NULL,
+                    strategy TEXT NOT NULL DEFAULT '',
+                    response TEXT NOT NULL DEFAULT '',
+                    prompt_tokens INTEGER DEFAULT 0,
+                    completion_tokens INTEGER DEFAULT 0,
+                    reasoning_tokens INTEGER DEFAULT 0,
+                    cache_hit_tokens INTEGER DEFAULT 0,
+                    cache_creation_tokens INTEGER DEFAULT 0,
+                    latency_ms REAL DEFAULT 0.0,
+                    cost_usd REAL DEFAULT 0.0,
+                    error TEXT DEFAULT '',
+                    username TEXT DEFAULT '',
+                    llm_reasoning TEXT DEFAULT ''
+                )
+            """)
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_calls_ts ON calls(ts)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_calls_model ON calls(model)")
+            conn.commit()
+        finally:
+            conn.close()
+
     def _load_existing(self) -> None:
-        """Load previous call records from the JSONL persist file on startup."""
-        if not self._persist_path or not self._persist_path.exists():
+        """Load previous call records from the SQLite database on startup."""
+        if not self._db_path or not self._db_path.exists():
             return
 
         loaded: List[CallRecord] = []
         try:
-            with self._persist_path.open("r", encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
-                    if not line:
-                        continue
-                    try:
-                        obj = json.loads(line)
-                    except Exception:
-                        continue
+            conn = self._connect()
+            try:
+                cursor = conn.execute(
+                    "SELECT id, ts, query, model, strategy, response, "
+                    "prompt_tokens, completion_tokens, reasoning_tokens, "
+                    "cache_hit_tokens, cache_creation_tokens, "
+                    "latency_ms, cost_usd, error, username, llm_reasoning "
+                    "FROM calls ORDER BY ts ASC"
+                )
+                for row in cursor:
                     loaded.append(CallRecord(
-                        id=obj.get("id", ""),
-                        ts=obj.get("ts", ""),
-                        query=obj.get("query", ""),
-                        model=obj.get("model", ""),
-                        strategy=obj.get("strategy", ""),
-                        response=obj.get("response", ""),
-                        prompt_tokens=obj.get("prompt_tokens", 0),
-                        completion_tokens=obj.get("completion_tokens", 0),
-                        reasoning_tokens=obj.get("reasoning_tokens", 0),
-                        cache_hit_tokens=obj.get("cache_hit_tokens", 0),
-                        cache_creation_tokens=obj.get("cache_creation_tokens", 0),
-                        latency_ms=obj.get("latency_ms", 0.0),
-                        cost_usd=obj.get("cost_usd", 0.0),
-                        error=obj.get("error", ""),
-                        user=obj.get("user"),
+                        id=row[0], ts=row[1], query=row[2], model=row[3],
+                        strategy=row[4], response=row[5],
+                        prompt_tokens=row[6] or 0, completion_tokens=row[7] or 0,
+                        reasoning_tokens=row[8] or 0,
+                        cache_hit_tokens=row[9] or 0, cache_creation_tokens=row[10] or 0,
+                        latency_ms=row[11] or 0.0, cost_usd=row[12] or 0.0,
+                        error=row[13] or "", user=row[14],
+                        llm_reasoning=row[15] or "",
                     ))
-        except OSError:
+            finally:
+                conn.close()
+        except Exception:
             return
 
         if loaded:
             with self._lock:
                 self._records = loaded[-self._max_records:]
                 self._counter = len(self._records)
-                # Find max existing id number
                 for r in self._records:
                     if r.id.startswith("call-"):
                         try:
@@ -163,11 +193,27 @@ class MetricsStore:
             if len(self._records) > self._max_records:
                 self._records = self._records[-self._max_records:]
 
-        if self._persist_path:
+        if self._db_path:
             try:
-                with self._persist_path.open("a", encoding="utf-8") as f:
-                    f.write(json.dumps(record.to_detail_dict(), ensure_ascii=False) + "\n")
-            except OSError:
+                conn = self._connect()
+                try:
+                    d = record.to_detail_dict()
+                    conn.execute(
+                        "INSERT OR REPLACE INTO calls "
+                        "(id, ts, query, model, strategy, response, "
+                        "prompt_tokens, completion_tokens, reasoning_tokens, "
+                        "cache_hit_tokens, cache_creation_tokens, "
+                        "latency_ms, cost_usd, error, username, llm_reasoning) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (d["id"], d["ts"], d["query"], d["model"], d["strategy"],
+                         d["response"], d["prompt_tokens"], d["completion_tokens"],
+                         d["reasoning_tokens"], d["cache_hit_tokens"], d["cache_creation_tokens"],
+                         d["latency_ms"], d["cost_usd"], d["error"], d["user"], d["llm_reasoning"]),
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+            except Exception:
                 pass
 
     def get_all(self, limit: int = 200) -> List[Dict[str, Any]]:
@@ -275,10 +321,10 @@ def _empty_stats() -> Dict[str, Any]:
 _metrics_store: Optional[MetricsStore] = None
 
 
-def get_metrics_store() -> MetricsStore:
+def get_metrics_store(db_path: Optional[str] = None) -> MetricsStore:
     global _metrics_store
     if _metrics_store is None:
-        _metrics_store = MetricsStore(
-            persist_path=str(Path.home() / ".llmrouter" / "xiaoo_calls.jsonl"),
-        )
+        if db_path is None:
+            db_path = str(Path.home() / ".llmrouter" / "xiaoo_calls.db")
+        _metrics_store = MetricsStore(db_path=db_path)
     return _metrics_store
