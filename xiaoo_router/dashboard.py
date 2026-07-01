@@ -19,7 +19,7 @@ API:
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
-from typing import Optional
+from typing import Optional, Dict, Any
 
 from .metrics import get_metrics_store, CallRecord
 
@@ -76,11 +76,13 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
         return store.stats()
 
     @app.get("/dashboard/api/calls")
-    async def api_calls(page: int = 1, limit: int = 50, model: str = ""):
+    async def api_calls(page: int = 1, limit: int = 50, model: str = "", session_id: str = ""):
         store = get_metrics_store()
         all_records = store.get_all(limit=10000)
         if model:
             all_records = [r for r in all_records if r["model"] == model]
+        if session_id:
+            all_records = [r for r in all_records if r.get("session_id", "") == session_id]
         total = len(all_records)
         start = (page - 1) * limit
         end = start + limit
@@ -99,6 +101,44 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
         if not record:
             raise HTTPException(status_code=404, detail="Call not found")
         return record
+
+    @app.get("/dashboard/api/sessions")
+    async def api_sessions(page: int = 1, limit: int = 50):
+        store = get_metrics_store()
+        all_records = store.get_all(limit=10000)
+        sessions: Dict[str, Dict[str, Any]] = {}
+        for r in all_records:
+            sid = r.get("session_id", "")
+            if not sid:
+                continue
+            if sid not in sessions:
+                sessions[sid] = {
+                    "session_id": sid,
+                    "calls": 0,
+                    "tokens": 0,
+                    "cost": 0.0,
+                    "first_ts": r["ts"],
+                    "last_ts": r["ts"],
+                    "models": set(),
+                }
+            s = sessions[sid]
+            s["calls"] += 1
+            s["tokens"] += r.get("prompt_tokens", 0) + r.get("completion_tokens", 0)
+            s["cost"] += r.get("cost_usd", 0.0)
+            s["last_ts"] = r["ts"]
+            s["models"].add(r.get("model", ""))
+        session_list = sorted(sessions.values(), key=lambda s: s["last_ts"], reverse=True)
+        for s in session_list:
+            s["models"] = list(s["models"])
+        total = len(session_list)
+        start = (page - 1) * limit
+        end = start + limit
+        return {
+            "sessions": session_list[start:end],
+            "total": total,
+            "page": page,
+            "pages": max(1, (total + limit - 1) // limit),
+        }
 
     @app.get("/dashboard/api/settings/current")
     async def api_get_current_settings():

@@ -58,6 +58,7 @@ class ChatRequest(BaseModel):
     max_tokens: Optional[int] = 4096
     stream: Optional[bool] = False
     user: Optional[str] = None
+    session_id: Optional[str] = None
     tools: Optional[List[Dict[str, Any]]] = None
     tool_choice: Optional[Any] = None
     stream_options: Optional[Dict[str, Any]] = None
@@ -456,6 +457,7 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
             stream_model = selected_model
             stream_strategy = config.router.strategy
             stream_user = request.user
+            stream_session = request.session_id or ""
             stream_price_in = price_input
             stream_price_out = price_output
             stream_t_start = t_start
@@ -628,6 +630,7 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
                         cost_usd=round(cost, 6),
                         error=stream_error,
                         user=stream_user,
+                        session_id=stream_session,
                         llm_reasoning=llm_reasoning,
                     ))
 
@@ -670,6 +673,7 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
                 latency_ms=round(latency, 1),
                 cost_usd=round(cost, 6),
                 user=request.user,
+                session_id=request.session_id or "",
                 llm_reasoning=llm_reasoning,
             ))
 

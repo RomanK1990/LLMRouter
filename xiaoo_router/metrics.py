@@ -23,7 +23,8 @@ class CallRecord:
         "id", "ts", "query", "model", "strategy", "response",
         "prompt_tokens", "completion_tokens", "reasoning_tokens",
         "cache_hit_tokens", "cache_creation_tokens",
-        "latency_ms", "cost_usd", "error", "user", "llm_reasoning",
+        "latency_ms", "cost_usd", "error", "user", "session_id",
+        "llm_reasoning",
     )
 
     def __init__(
@@ -44,6 +45,7 @@ class CallRecord:
         cost_usd: float = 0.0,
         error: str = "",
         user: Optional[str] = None,
+        session_id: str = "",
         llm_reasoning: str = "",
     ):
         self.id = id
@@ -61,6 +63,7 @@ class CallRecord:
         self.cost_usd = cost_usd
         self.error = error
         self.user = user
+        self.session_id = session_id
         self.llm_reasoning = llm_reasoning
 
     def to_dict(self) -> Dict[str, Any]:
@@ -80,6 +83,7 @@ class CallRecord:
             "cost_usd": self.cost_usd,
             "error": self.error,
             "user": self.user or "",
+            "session_id": self.session_id,
             "llm_reasoning": self.llm_reasoning,
         }
 
@@ -131,11 +135,17 @@ class MetricsStore:
                     cost_usd REAL DEFAULT 0.0,
                     error TEXT DEFAULT '',
                     username TEXT DEFAULT '',
+                    session_id TEXT DEFAULT '',
                     llm_reasoning TEXT DEFAULT ''
                 )
             """)
+            try:
+                conn.execute("ALTER TABLE calls ADD COLUMN session_id TEXT DEFAULT ''")
+            except sqlite3.OperationalError:
+                pass
             conn.execute("CREATE INDEX IF NOT EXISTS idx_calls_ts ON calls(ts)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_calls_model ON calls(model)")
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_calls_session ON calls(session_id)")
             conn.commit()
         finally:
             conn.close()
@@ -153,19 +163,21 @@ class MetricsStore:
                     "SELECT id, ts, query, model, strategy, response, "
                     "prompt_tokens, completion_tokens, reasoning_tokens, "
                     "cache_hit_tokens, cache_creation_tokens, "
-                    "latency_ms, cost_usd, error, username, llm_reasoning "
+                    "latency_ms, cost_usd, error, username, session_id, llm_reasoning "
                     "FROM calls ORDER BY ts ASC"
                 )
                 for row in cursor:
                     loaded.append(CallRecord(
-                        id=row[0], ts=row[1], query=row[2], model=row[3],
-                        strategy=row[4], response=row[5],
+                        id=row[0] or "", ts=row[1] or "", query=row[2] or "",
+                        model=row[3] or "", strategy=row[4] or "",
+                        response=row[5] or "",
                         prompt_tokens=row[6] or 0, completion_tokens=row[7] or 0,
                         reasoning_tokens=row[8] or 0,
                         cache_hit_tokens=row[9] or 0, cache_creation_tokens=row[10] or 0,
                         latency_ms=row[11] or 0.0, cost_usd=row[12] or 0.0,
                         error=row[13] or "", user=row[14],
-                        llm_reasoning=row[15] or "",
+                        session_id=row[15] or "",
+                        llm_reasoning=row[16] or "",
                     ))
             finally:
                 conn.close()
@@ -203,12 +215,13 @@ class MetricsStore:
                         "(id, ts, query, model, strategy, response, "
                         "prompt_tokens, completion_tokens, reasoning_tokens, "
                         "cache_hit_tokens, cache_creation_tokens, "
-                        "latency_ms, cost_usd, error, username, llm_reasoning) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        "latency_ms, cost_usd, error, username, session_id, llm_reasoning) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         (d["id"], d["ts"], d["query"], d["model"], d["strategy"],
                          d["response"], d["prompt_tokens"], d["completion_tokens"],
                          d["reasoning_tokens"], d["cache_hit_tokens"], d["cache_creation_tokens"],
-                         d["latency_ms"], d["cost_usd"], d["error"], d["user"], d["llm_reasoning"]),
+                         d["latency_ms"], d["cost_usd"], d["error"], d["user"], d["session_id"],
+                         d["llm_reasoning"]),
                     )
                     conn.commit()
                 finally:
@@ -235,6 +248,7 @@ class MetricsStore:
             total = len(self._records)
             models: Dict[str, Dict[str, Any]] = {}
             strategies: Dict[str, int] = {}
+            sessions: Dict[str, Dict[str, Any]] = {}
             total_prompt = 0
             total_completion = 0
             total_reasoning = 0
@@ -255,6 +269,7 @@ class MetricsStore:
                     "latency_ms": r.latency_ms,
                     "cost_usd": r.cost_usd,
                     "error": bool(r.error),
+                    "session_id": r.session_id,
                 })
 
             for r in self._records:
@@ -265,6 +280,15 @@ class MetricsStore:
                 models[r.model]["cost"] += r.cost_usd
 
                 strategies[r.strategy] = strategies.get(r.strategy, 0) + 1
+
+                if r.session_id:
+                    if r.session_id not in sessions:
+                        sessions[r.session_id] = {"calls": 0, "tokens": 0, "cost": 0.0, "first_ts": r.ts, "last_ts": r.ts}
+                    s = sessions[r.session_id]
+                    s["calls"] += 1
+                    s["tokens"] += r.prompt_tokens + r.completion_tokens
+                    s["cost"] += r.cost_usd
+                    s["last_ts"] = r.ts
 
                 total_prompt += r.prompt_tokens
                 total_completion += r.completion_tokens
@@ -295,6 +319,7 @@ class MetricsStore:
                 "error_rate": round(errors_total / total * 100, 1) if total else 0,
                 "by_model": models,
                 "by_strategy": strategies,
+                "by_session": sessions,
                 "last_calls": list(reversed(last_calls))[:20],
             }
 
@@ -313,6 +338,7 @@ def _empty_stats() -> Dict[str, Any]:
         "error_rate": 0.0,
         "by_model": {},
         "by_strategy": {},
+        "by_session": {},
         "last_calls": [],
     }
 
