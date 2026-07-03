@@ -24,7 +24,7 @@ class CallRecord:
         "prompt_tokens", "completion_tokens", "reasoning_tokens",
         "cache_hit_tokens", "cache_creation_tokens",
         "latency_ms", "cost_usd", "error", "user", "session_id",
-        "llm_reasoning",
+        "tool_calls", "llm_reasoning",
     )
 
     def __init__(
@@ -46,6 +46,7 @@ class CallRecord:
         error: str = "",
         user: Optional[str] = None,
         session_id: str = "",
+        tool_calls: str = "",
         llm_reasoning: str = "",
     ):
         self.id = id
@@ -64,16 +65,17 @@ class CallRecord:
         self.error = error
         self.user = user
         self.session_id = session_id
+        self.tool_calls = tool_calls
         self.llm_reasoning = llm_reasoning
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             "id": self.id,
             "ts": self.ts,
-            "query": self.query[:500],
+            "query": self.query,
             "model": self.model,
             "strategy": self.strategy,
-            "response": self.response[:500],
+            "response": self.response,
             "prompt_tokens": self.prompt_tokens,
             "completion_tokens": self.completion_tokens,
             "reasoning_tokens": self.reasoning_tokens,
@@ -84,6 +86,7 @@ class CallRecord:
             "error": self.error,
             "user": self.user or "",
             "session_id": self.session_id,
+            "tool_calls": self.tool_calls,
             "llm_reasoning": self.llm_reasoning,
         }
 
@@ -136,11 +139,16 @@ class MetricsStore:
                     error TEXT DEFAULT '',
                     username TEXT DEFAULT '',
                     session_id TEXT DEFAULT '',
+                    tool_calls TEXT DEFAULT '',
                     llm_reasoning TEXT DEFAULT ''
                 )
             """)
             try:
                 conn.execute("ALTER TABLE calls ADD COLUMN session_id TEXT DEFAULT ''")
+            except sqlite3.OperationalError:
+                pass
+            try:
+                conn.execute("ALTER TABLE calls ADD COLUMN tool_calls TEXT DEFAULT ''")
             except sqlite3.OperationalError:
                 pass
             conn.execute("CREATE INDEX IF NOT EXISTS idx_calls_ts ON calls(ts)")
@@ -163,7 +171,8 @@ class MetricsStore:
                     "SELECT id, ts, query, model, strategy, response, "
                     "prompt_tokens, completion_tokens, reasoning_tokens, "
                     "cache_hit_tokens, cache_creation_tokens, "
-                    "latency_ms, cost_usd, error, username, session_id, llm_reasoning "
+                    "latency_ms, cost_usd, error, username, session_id, "
+                    "tool_calls, llm_reasoning "
                     "FROM calls ORDER BY ts ASC"
                 )
                 for row in cursor:
@@ -177,7 +186,8 @@ class MetricsStore:
                         latency_ms=row[11] or 0.0, cost_usd=row[12] or 0.0,
                         error=row[13] or "", user=row[14],
                         session_id=row[15] or "",
-                        llm_reasoning=row[16] or "",
+                        tool_calls=row[16] or "",
+                        llm_reasoning=row[17] or "",
                     ))
             finally:
                 conn.close()
@@ -215,13 +225,14 @@ class MetricsStore:
                         "(id, ts, query, model, strategy, response, "
                         "prompt_tokens, completion_tokens, reasoning_tokens, "
                         "cache_hit_tokens, cache_creation_tokens, "
-                        "latency_ms, cost_usd, error, username, session_id, llm_reasoning) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        "latency_ms, cost_usd, error, username, session_id, "
+                        "tool_calls, llm_reasoning) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         (d["id"], d["ts"], d["query"], d["model"], d["strategy"],
                          d["response"], d["prompt_tokens"], d["completion_tokens"],
                          d["reasoning_tokens"], d["cache_hit_tokens"], d["cache_creation_tokens"],
                          d["latency_ms"], d["cost_usd"], d["error"], d["user"], d["session_id"],
-                         d["llm_reasoning"]),
+                         d["tool_calls"], d["llm_reasoning"]),
                     )
                     conn.commit()
                 finally:
@@ -264,7 +275,7 @@ class MetricsStore:
                     "id": r.id,
                     "ts": r.ts,
                     "model": r.model,
-                    "query": r.query[:100],
+                    "query": r.query,
                     "tokens": r.prompt_tokens + r.completion_tokens,
                     "latency_ms": r.latency_ms,
                     "cost_usd": r.cost_usd,

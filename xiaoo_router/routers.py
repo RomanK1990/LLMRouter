@@ -477,7 +477,8 @@ class XiaooRouter:
 
     async def select_model(self, query: str, user: Optional[str] = None) -> str:
         models = list(self.config.llms.keys())
-
+        self._last_llm_reasoning = ""
+        
         if not models:
             return "default"
         if len(models) == 1:
@@ -565,3 +566,4 @@ class XiaooRouter:
         except ImportError:
             pass
         return list(set(available))
+

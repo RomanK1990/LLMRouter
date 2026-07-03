@@ -30,10 +30,37 @@ async function load() {
         <div class="form-group"><label>Latency</label><div>${c.latency_ms.toFixed(0)} ms</div></div>
         <div class="form-group"><label>Cost</label><div>$${c.cost_usd.toFixed(6)}</div></div>
         <div class="form-group"><label>User</label><div>${c.user || '—'}</div></div>
+        <div class="form-group"><label>Session</label><div class="mono">${c.session_id || '—'}</div></div>
         <div class="form-group"><label>Status</label><div><span class="model-badge ${c.error ? 'error-badge' : ''}">${c.error ? 'ERROR' : 'OK'}</span></div></div>
       </div>
     </div>
     ${c.error ? `<div class="form-group"><label>Error</label><div style="color:var(--red)">${c.error}</div></div>` : ''}
+    ${c.tool_calls ? (() => {
+      var html = '<div style="margin-top:24px">';
+      try {
+        var tcs = JSON.parse(c.tool_calls);
+        html += '<h3 style="margin-bottom:12px;color:var(--accent2)">Tool Calls <span style="font-size:11px;color:var(--text2)">(' + tcs.length + ')</span></h3>';
+        for (var i = 0; i < tcs.length; i++) {
+          var tc = tcs[i];
+          var fn = tc.function || {};
+          var args = fn.arguments || '';
+          try { args = JSON.stringify(JSON.parse(args), null, 2); } catch(_) {}
+          html += '<div style="background:var(--bg2);border:1px solid var(--accent);border-radius:8px;padding:12px 16px;margin-bottom:12px">';
+          html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">';
+          html += '<span style="font-size:16px">&#128295;</span>';
+          html += '<span style="font-weight:600;color:var(--accent2);font-size:14px">' + (fn.name || 'unknown') + '</span>';
+          html += '<span style="font-size:11px;color:var(--text2);margin-left:auto">' + (tc.id || '') + '</span>';
+          html += '</div>';
+          html += '<div style="font-size:11px;color:var(--text2);margin-bottom:6px">Arguments:</div>';
+          html += '<pre class="code-block" style="margin:0;border-color:var(--bg1)">' + (args || '(empty)') + '</pre>';
+          html += '</div>';
+        }
+      } catch(_) {
+        html += '<pre class="code-block" style="border-color:var(--accent)">' + c.tool_calls + '</pre>';
+      }
+      html += '</div>';
+      return html;
+    })() : ''}
     ${c.llm_reasoning ? `<div style="margin-top:24px">
       <h3 style="margin-bottom:8px;color:var(--accent2)">LLM Reasoning <span style="font-size:11px;color:var(--text2)">(routing decision)</span></h3>
       <pre class="code-block" style="border-color:var(--accent)">${c.llm_reasoning}</pre>

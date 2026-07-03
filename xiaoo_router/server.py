@@ -432,7 +432,7 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
 
         if last_user_idx is not None:
             raw_content = messages[last_user_idx]["content"]
-            user_query = normalize_content(raw_content)[:500]
+            user_query = normalize_content(raw_content)
 
         if not user_query:
             user_query = "general query"
@@ -473,6 +473,7 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
                 cache_hit_tokens = 0
                 cache_creation_tokens = 0
                 response_text = ""
+                tool_calls_parts: Dict[int, Dict[str, Any]] = {}
                 stream_error = ""
 
                 def flush_buffered_prefix() -> Optional[str]:
@@ -520,6 +521,21 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
                                         c = delta.get("content", "")
                                         if isinstance(c, str) and c:
                                             response_text += c
+                                        tc_list = delta.get("tool_calls")
+                                        if tc_list and isinstance(tc_list, list):
+                                            for tc in tc_list:
+                                                _idx = tc.get("index", 0)
+                                                part = tool_calls_parts.setdefault(_idx, {})
+                                                if "id" in tc:
+                                                    part["id"] = tc["id"]
+                                                if "type" in tc:
+                                                    part["type"] = tc["type"]
+                                                if "function" in tc:
+                                                    fn = part.setdefault("function", {})
+                                                    if "name" in tc["function"]:
+                                                        fn["name"] = tc["function"]["name"]
+                                                    if "arguments" in tc["function"]:
+                                                        fn["arguments"] = fn.get("arguments", "") + tc["function"]["arguments"]
                         except:
                             pass
 
@@ -616,11 +632,16 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
                     latency = (time.time() - stream_t_start) * 1000
                     cost = (prompt_tokens / 1_000_000 * stream_price_in +
                             completion_tokens / 1_000_000 * stream_price_out)
+                    tool_calls_json = ""
+                    if tool_calls_parts:
+                        tool_calls_json = json.dumps(
+                            [tool_calls_parts[i] for i in sorted(tool_calls_parts.keys())],
+                            ensure_ascii=False)
                     get_metrics_store().add(CallRecord(
                         query=user_query,
                         model=stream_model,
                         strategy=stream_strategy,
-                        response=response_text[:2000],
+                        response=response_text,
                         prompt_tokens=prompt_tokens,
                         completion_tokens=completion_tokens,
                         reasoning_tokens=reasoning_tokens,
@@ -631,6 +652,7 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
                         error=stream_error,
                         user=stream_user,
                         session_id=stream_session,
+                        tool_calls=tool_calls_json,
                         llm_reasoning=llm_reasoning,
                     ))
 
@@ -660,20 +682,26 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
             cost = (prompt_tokens / 1_000_000 * price_input +
                     completion_tokens / 1_000_000 * price_output)
             response_text = ""
+            tool_calls_json = ""
             if result.get("choices"):
-                response_text = result["choices"][0].get("message", {}).get("content", "") or ""
+                message = result["choices"][0].get("message", {}) or {}
+                response_text = message.get("content", "") or ""
+                tc = message.get("tool_calls")
+                if tc:
+                    tool_calls_json = json.dumps(tc, ensure_ascii=False)
 
             get_metrics_store().add(CallRecord(
                 query=user_query,
                 model=selected_model,
                 strategy=config.router.strategy,
-                response=str(response_text)[:2000],
+                response=str(response_text),
                 prompt_tokens=prompt_tokens,
                 completion_tokens=completion_tokens,
                 latency_ms=round(latency, 1),
                 cost_usd=round(cost, 6),
                 user=request.user,
                 session_id=request.session_id or "",
+                tool_calls=tool_calls_json,
                 llm_reasoning=llm_reasoning,
             ))
 
@@ -715,7 +743,7 @@ def create_app(config: XiaooConfig = None, config_path: str = None) -> FastAPI:
 
             if last_user_idx is not None:
                 raw_content = messages[last_user_idx]["content"]
-                user_query = normalize_content(raw_content)[:500]
+                user_query = normalize_content(raw_content)
 
             if not user_query:
                 user_query = "general query"

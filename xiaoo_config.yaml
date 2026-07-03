@@ -1,0 +1,37 @@
+api_keys:
+  deepseek: ${DEEPSEEK_API_KEY}
+llms:
+  deepseek-v4-flash:
+    auth_mode: bearer
+    base_url: https://api.deepseek.com/v1
+    chat_path: /chat/completions
+    context_limit: 1000000
+    input_price: 0.27
+    max_tokens: 8192
+    model: deepseek-v4-flash
+    output_price: 1.1
+    provider: deepseek
+    provider_type: openai_compatible
+    size: 671B
+  deepseek-v4-pro:
+    auth_mode: bearer
+    base_url: https://api.deepseek.com/v1
+    chat_path: /chat/completions
+    context_limit: 1000000
+    input_price: 0.55
+    max_tokens: 8192
+    model: deepseek-v4-pro
+    output_price: 2.19
+    provider: deepseek
+    provider_type: openai_compatible
+    size: 671B
+router:
+  base_url: http://localhost:11434/v1
+  model: qwen3:8b
+  provider: ollama
+  rules: []
+  strategy: llm
+serve:
+  host: 127.0.0.1
+  port: 8000
+  show_model_prefix: true

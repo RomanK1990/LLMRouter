@@ -11,7 +11,7 @@
   </div>
 
   <table>
-    <thead><tr><th>ID</th><th>Time</th><th>Model</th><th>Strategy</th><th>Query</th><th>Tokens</th><th>Latency</th><th>Cost</th><th>Status</th></tr></thead>
+    <thead><tr><th>ID</th><th>Time</th><th>Model</th><th>Strategy</th><th>Query</th><th>Tools</th><th>Tokens</th><th>Latency</th><th>Cost</th><th>Status</th></tr></thead>
     <tbody id="calls-table"></tbody>
   </table>
 
@@ -31,19 +31,21 @@ async function loadPage(page) {
   let rows = '';
   for (const c of d.calls) {
     const isErr = c.error ? 'error-badge' : '';
+    const toolIcon = c.tool_calls ? '🔧' : '';
     rows += `<tr>
       <td><a href="/dashboard/calls/${c.id}" class="call-link mono">${c.id}</a></td>
       <td class="mono">${c.ts.slice(0,19)}</td>
       <td><span class="model-badge">${c.model}</span></td>
       <td>${c.strategy}</td>
       <td>${c.query.slice(0,80)}${c.query.length>80?'...':''}</td>
+      <td>${toolIcon}</td>
       <td>${(c.prompt_tokens+c.completion_tokens).toLocaleString()}</td>
       <td>${c.latency_ms.toFixed(0)} ms</td>
       <td>$${c.cost_usd.toFixed(4)}</td>
       <td><span class="model-badge ${isErr}">${c.error ? 'ERROR' : 'OK'}</span></td>
     </tr>`;
   }
-  document.getElementById('calls-table').innerHTML = rows || '<tr><td colspan="9" style="color:var(--text2)">No calls</td></tr>';
+  document.getElementById('calls-table').innerHTML = rows || '<tr><td colspan="10" style="color:var(--text2)">No calls</td></tr>';
 
   let pag = '';
   if (d.page > 1) pag += `<button onclick="loadPage(${d.page-1})">Prev</button>`;
