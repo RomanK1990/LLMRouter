@@ -148,15 +148,26 @@ def select_by_smallest(models: List[str], config: XiaooConfig) -> str:
     return best or models[0]
 
 
+def _model_tier_bonus(name: str) -> float:
+    """Prefer pro/preview/ultra over flash/lite/light models when sizes are equal."""
+    n = name.lower()
+    if any(t in n for t in ("pro", "preview", "ultra", "thinking")):
+        return 0.01
+    if any(t in n for t in ("flash", "lite", "light", "nano")):
+        return 0.0
+    return 0.005
+
+
 def select_by_largest(models: List[str], config: XiaooConfig) -> str:
-    """Route to the model with largest size field."""
+    """Route to the model with largest size field. Prefers pro-tier models."""
     best = None
-    best_size = -1.0
+    best_score = -1.0
     for name in models:
         llm_cfg = config.llms.get(name)
         size = _parse_size(getattr(llm_cfg, "size", "")) if llm_cfg else 0.0
-        if size > best_size:
-            best_size = size
+        score = size + _model_tier_bonus(name)
+        if score > best_score:
+            best_score = score
             best = name
     return best or models[0]
 
