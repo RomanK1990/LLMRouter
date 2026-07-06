@@ -102,6 +102,12 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
             raise HTTPException(status_code=404, detail="Call not found")
         return record
 
+    @app.delete("/dashboard/api/calls")
+    async def api_clear_calls():
+        store = get_metrics_store()
+        count = store.clear_all()
+        return {"ok": True, "deleted": count}
+
     @app.get("/dashboard/api/sessions")
     async def api_sessions(page: int = 1, limit: int = 50):
         store = get_metrics_store()

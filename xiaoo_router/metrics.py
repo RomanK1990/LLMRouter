@@ -251,6 +251,25 @@ class MetricsStore:
                     return r.to_detail_dict()
         return None
 
+    def clear_all(self) -> int:
+        with self._lock:
+            count = len(self._records)
+            self._records = []
+            self._counter = 0
+
+        if self._db_path:
+            try:
+                conn = self._connect()
+                try:
+                    conn.execute("DELETE FROM calls")
+                    conn.commit()
+                finally:
+                    conn.close()
+            except Exception:
+                pass
+
+        return count
+
     def stats(self) -> Dict[str, Any]:
         with self._lock:
             if not self._records:

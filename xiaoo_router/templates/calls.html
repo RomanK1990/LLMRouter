@@ -8,6 +8,7 @@
         <option value="">All models</option>
       </select>
     </div>
+    <button class="danger" onclick="clearCalls()" style="margin-left:auto">Clear All Records</button>
   </div>
 
   <table>
@@ -21,6 +22,13 @@
 <script>
 let currentPage = 1;
 let filterModel = '';
+
+async function clearCalls() {
+  if (!confirm('Delete all call records? This cannot be undone.')) return;
+  const r = await fetch('/dashboard/api/calls', { method: 'DELETE' });
+  const d = await r.json();
+  if (d.ok) loadPage(1);
+}
 
 async function loadPage(page) {
   currentPage = page;
