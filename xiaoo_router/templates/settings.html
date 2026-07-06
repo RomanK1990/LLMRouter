@@ -7,6 +7,7 @@
       <div class="form-group">
         <label>Strategy</label>
         <select id="strategy-select" onchange="previewStrategy()">
+          <option value="direct">Direct (no routing)</option>
           <option value="random">Random</option>
           <option value="round_robin">Round Robin</option>
           <option value="smallest_llm">Smallest LLM (by size)</option>
@@ -17,6 +18,14 @@
         </select>
       </div>
 
+      <div id="direct-config" style="display:none">
+        <h3 style="margin:16px 0 8px;color:var(--text2)">Direct Model Selection</h3>
+        <div class="form-group">
+          <label>Target Model</label>
+          <select id="direct-model-select"></select>
+        </div>
+      </div>
+
       <div id="rules-config" style="display:none">
         <h3 style="margin:16px 0 8px;color:var(--text2)">Keyword Rules</h3>
         <div id="rules-list"></div>
@@ -25,8 +34,7 @@
 
       <div id="llm-config" style="display:none">
         <h3 style="margin:16px 0 8px;color:var(--text2)">LLM Router Model</h3>
-        <div class="form-group"><label>Provider</label><input id="llm-provider" placeholder="deepseek"></div>
-        <div class="form-group"><label>Model</label><input id="llm-model" placeholder="deepseek-v4-flash"></div>
+        <div class="form-group"><label>Router Model</label><select id="llm-model-select"></select></div>
         <div class="form-group"><label>Base URL</label><input id="llm-url" placeholder="https://api.deepseek.com/v1"></div>
       </div>
 
@@ -72,9 +80,25 @@
 
 <script>
 // Models list
+let availableModels = [];
 async function loadModels() {
   const r = await fetch('/v1/models');
   const d = await r.json();
+  availableModels = d.data.map(m => m.id);
+  
+  // Populate dropdowns
+  const directSelect = document.getElementById('direct-model-select');
+  const llmSelect = document.getElementById('llm-model-select');
+  
+  directSelect.innerHTML = '';
+  llmSelect.innerHTML = '';
+  
+  for (const m of availableModels) {
+    directSelect.innerHTML += `<option value="${m}">${m}</option>`;
+    llmSelect.innerHTML += `<option value="${m}">${m}</option>`;
+  }
+  
+  // Also render models list display
   let html = '';
   for (const m of d.data) {
     html += `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13px">
@@ -88,6 +112,7 @@ async function loadModels() {
 // Strategy preview
 function previewStrategy() {
   const v = document.getElementById('strategy-select').value;
+  document.getElementById('direct-config').style.display = v === 'direct' ? 'block' : 'none';
   document.getElementById('rules-config').style.display = v === 'rules' ? 'block' : 'none';
   document.getElementById('llm-config').style.display = v === 'llm' ? 'block' : 'none';
   document.getElementById('llmrouter-config').style.display = v === 'llmrouter' ? 'block' : 'none';
@@ -96,6 +121,12 @@ function previewStrategy() {
 async function applyStrategy() {
   const s = document.getElementById('strategy-select').value;
   const body = { strategy: s };
+
+  // Direct model
+  if (s === 'direct') {
+    const directModel = document.getElementById('direct-model-select').value;
+    body.direct_model = directModel;
+  }
 
   // Collect rules
   const rules = [];
@@ -115,12 +146,15 @@ async function applyStrategy() {
   }
   if (rules.length > 0) body.rules = rules;
 
-  // LLM strategy fields
-  const llmProv = document.getElementById('llm-provider').value.trim();
-  const llmModel = document.getElementById('llm-model').value.trim();
+  // LLM strategy fields (use dropdown)
+  const llmModel = document.getElementById('llm-model-select').value;
   const llmUrl = document.getElementById('llm-url').value.trim();
-  if (llmProv) body.llm_provider = llmProv;
-  if (llmModel) body.llm_model = llmModel;
+  if (llmModel) {
+    body.llm_model = llmModel;
+    // Infer provider from model config
+    const llmCfg = window.currentLlmConfigs?.[llmModel];
+    if (llmCfg) body.llm_provider = llmCfg.provider;
+  }
   if (llmUrl) body.llm_base_url = llmUrl;
 
   // LLMRouter fields
@@ -161,6 +195,12 @@ async function initSettings() {
   const d = await r.json();
   const sel = document.getElementById('strategy-select');
   sel.value = d.strategy;
+  
+  // Set direct model dropdown
+  await loadModels();
+  if (d.direct_model) {
+    document.getElementById('direct-model-select').value = d.direct_model;
+  }
 
   // Render existing rules
   if (d.rules && d.rules.length > 0) {
@@ -177,9 +217,10 @@ async function initSettings() {
     }
   }
 
-  // Populate LLM fields
-  if (d.llm_provider) document.getElementById('llm-provider').value = d.llm_provider;
-  if (d.llm_model) document.getElementById('llm-model').value = d.llm_model;
+  // Set LLM model dropdown
+  if (d.llm_model) {
+    document.getElementById('llm-model-select').value = d.llm_model;
+  }
   if (d.llm_base_url) document.getElementById('llm-url').value = d.llm_base_url;
 
   // Populate LLMRouter fields

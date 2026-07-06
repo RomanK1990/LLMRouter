@@ -147,6 +147,7 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
             "strategy": r.strategy,
             "host": config.host,
             "port": config.port,
+            "direct_model": r.direct_model,
             "rules": [
                 {"keywords": rule.get("keywords", []), "model": rule.get("model", "")}
                 for rule in r.rules
@@ -163,6 +164,7 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
     class SettingsUpdate(BaseModel):
         strategy: Optional[str] = None
         model: Optional[str] = None
+        direct_model: Optional[str] = None
         rules: Optional[list] = None
         llm_provider: Optional[str] = None
         llm_model: Optional[str] = None
@@ -200,6 +202,9 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
         if settings.llmrouter_model_path is not None:
             config.router.llmrouter_model_path = settings.llmrouter_model_path
             changed.append("llmrouter_model_path")
+        if settings.direct_model is not None:
+            config.router.direct_model = settings.direct_model
+            changed.append(f"direct_model={settings.direct_model}")
 
         # Persist to YAML config file
         saved = False
@@ -231,6 +236,8 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
                     if "llmrouter" not in data["router"]:
                         data["router"]["llmrouter"] = {}
                     data["router"]["llmrouter"]["model_path"] = settings.llmrouter_model_path
+                if settings.direct_model is not None:
+                    data["router"]["direct_model"] = settings.direct_model
                 with open(config_path, "w", encoding="utf-8") as f:
                     yaml.safe_dump(data, f, default_flow_style=False, allow_unicode=True)
                 saved = True

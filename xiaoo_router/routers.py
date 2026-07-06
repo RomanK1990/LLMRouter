@@ -497,6 +497,14 @@ class XiaooRouter:
 
         strategy = self.config.router.strategy
 
+        if strategy == "direct":
+            direct_model = self.config.router.direct_model
+            if direct_model and direct_model in models:
+                _safe_log(f"[Router] Strategy=direct -> {direct_model}")
+                return direct_model
+            _safe_log(f"[Router] Direct model '{direct_model}' not in available models, using first")
+            return models[0]
+
         if strategy == "rules":
             selected = select_by_rules(query, models, self.config.router.rules)
             _safe_log(f"[Router] Strategy=rules -> {selected}")

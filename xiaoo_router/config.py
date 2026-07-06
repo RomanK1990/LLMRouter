@@ -74,6 +74,7 @@ class RouterConfig:
     llmrouter_name: Optional[str] = None
     llmrouter_config: Optional[str] = None
     llmrouter_model_path: Optional[str] = None
+    direct_model: Optional[str] = None
 
 
 @dataclass
@@ -167,6 +168,7 @@ class XiaooConfig:
             llmrouter_name=router_data.get("llmrouter", {}).get("name") or router_data.get("name"),
             llmrouter_config=router_data.get("llmrouter", {}).get("config_path") or router_data.get("config_path"),
             llmrouter_model_path=router_data.get("llmrouter", {}).get("model_path") or router_data.get("model_path"),
+            direct_model=router_data.get("direct_model"),
         )
 
         memory_data = data.get("memory", {}) or {}
