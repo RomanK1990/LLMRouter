@@ -75,6 +75,17 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
         store = get_metrics_store()
         return store.stats()
 
+    @app.get("/dashboard/api/models_config")
+    async def api_models_config():
+        return {
+            name: {
+                "provider": llm.provider,
+                "base_url": llm.base_url,
+                "model_id": llm.model_id,
+            }
+            for name, llm in config.llms.items()
+        }
+
     @app.get("/dashboard/api/calls")
     async def api_calls(page: int = 1, limit: int = 50, model: str = "", session_id: str = ""):
         store = get_metrics_store()

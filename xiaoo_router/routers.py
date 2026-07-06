@@ -185,6 +185,16 @@ async def select_by_llm(
     provider = router.provider or "openai"
     base_url = router.base_url or "https://api.openai.com/v1"
     model_id = router.model or "gpt-4o-mini"
+
+    # Resolve model key to actual API model ID and auto-fill provider/base_url
+    if router.model:
+        llm_cfg = config.llms.get(router.model)
+        if llm_cfg:
+            model_id = llm_cfg.model_id
+            if not router.provider:
+                provider = llm_cfg.provider
+            if not router.base_url:
+                base_url = llm_cfg.base_url
     auth_mode = _resolve_auth_mode(provider, base_url, router.auth_mode, router.local)
     chat_url = _build_chat_url(base_url, router.chat_path)
 
