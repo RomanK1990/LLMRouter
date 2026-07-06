@@ -360,6 +360,8 @@ class LLMBackend:
             headers = {"Content-Type": "application/json"}
             if auth_mode == "bearer" and api_key:
                 headers["Authorization"] = f"Bearer {api_key}"
+            for key, value in llm.extra_headers.items():
+                headers[key] = value
 
             body = {
                 "model": llm.model_id,
@@ -401,6 +403,8 @@ class LLMBackend:
             headers = {"Content-Type": "application/json"}
             if auth_mode == "bearer" and api_key:
                 headers["Authorization"] = f"Bearer {api_key}"
+            for key, value in llm.extra_headers.items():
+                headers[key] = value
 
             body = {
                 "model": llm.model_id,

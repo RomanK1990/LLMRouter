@@ -46,6 +46,7 @@ class LLMConfig:
     output_price: float = 0.0
     max_tokens: int = 4096
     context_limit: int = 32768
+    extra_headers: Dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -268,6 +269,7 @@ class OpenClawConfig:
                 output_price=llm_config.get("output_price", 0.0),
                 max_tokens=llm_config.get("max_tokens", 4096),
                 context_limit=llm_config.get("context_limit", 32768),
+                extra_headers=llm_config.get("extra_headers", {}),
             )
 
         return config
@@ -343,6 +345,7 @@ MODELS_WITHOUT_SYSTEM_ROLE = {
 
 # Model context limits
 MODEL_CONTEXT_LIMITS = {
+    # NVIDIA
     "google/gemma-2-9b-it": 8192,
     "meta/llama-3.1-8b-instruct": 128000,
     "qwen/qwen2.5-7b-instruct": 32768,
@@ -352,4 +355,35 @@ MODEL_CONTEXT_LIMITS = {
     "meta/llama3-70b-instruct": 8192,
     "mistralai/mixtral-8x7b-instruct-v0.1": 32768,
     "nvidia/llama-3.3-nemotron-super-49b-v1": 32768,
+    # OpenRouter - OpenAI
+    "openai/gpt-4o": 128000,
+    "openai/gpt-4o-mini": 128000,
+    "openai/gpt-4.1": 1048576,
+    "openai/gpt-4.1-mini": 1048576,
+    "openai/gpt-4.1-nano": 1048576,
+    "openai/o3-mini": 200000,
+    "openai/o4-mini": 200000,
+    # OpenRouter - Anthropic
+    "anthropic/claude-3.5-sonnet": 200000,
+    "anthropic/claude-3-opus": 200000,
+    "anthropic/claude-3-haiku": 200000,
+    "anthropic/claude-sonnet-4-20250514": 200000,
+    # OpenRouter - Google
+    "google/gemini-2.5-flash": 1048576,
+    "google/gemini-2.5-pro-exp-03-25": 1048576,
+    "google/gemini-2.0-flash-001": 1048576,
+    "google/gemini-2.0-flash-lite-001": 1048576,
+    # OpenRouter - DeepSeek
+    "deepseek/deepseek-chat": 131072,
+    "deepseek/deepseek-reasoner": 131072,
+    "deepseek/deepseek-chat-v3-0324": 131072,
+    # OpenRouter - Meta
+    "meta-llama/llama-4-maverick": 131072,
+    "meta-llama/llama-3.3-70b-instruct": 131072,
+    # OpenRouter - Qwen
+    "qwen/qwen-2.5-72b-instruct": 131072,
+    "qwen/qwen-2.5-coder-32b-instruct": 131072,
+    # OpenRouter - Mistral
+    "mistral/mistral-large": 131072,
+    "mistral/mistral-small": 32768,
 }

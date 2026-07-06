@@ -1,0 +1,290 @@
+# ============================================================
+# OpenClaw Router - OpenRouter Configuration
+# ============================================================
+# Start: llmrouter serve --config configs/openrouter_example.yaml
+#
+# OpenRouter provides a unified API to access hundreds of LLMs
+# from OpenAI, Anthropic, Google, Meta, DeepSeek and more.
+# Base URL: https://openrouter.ai/api/v1
+# Docs: https://openrouter.ai/docs
+# ============================================================
+
+# Server settings
+serve:
+  host: "0.0.0.0"
+  port: 8000
+  show_model_prefix: true
+
+# ============================================================
+# Router Strategy Configuration
+# ============================================================
+router:
+  strategy: random
+  weights:
+    gpt-4o-mini: 3
+    gpt-4o: 1
+
+# ============================================================
+# API Keys
+# ============================================================
+api_keys:
+  openrouter: ${OPENROUTER_API_KEY}
+
+# ============================================================
+# LLM Backend Configuration - OpenRouter Models
+# ============================================================
+# Common model IDs: openai/gpt-4o, anthropic/claude-3.5-sonnet, etc.
+# Full list: https://openrouter.ai/models
+# ============================================================
+llms:
+  # ---- OpenAI via OpenRouter ----
+  gpt-4.1-nano:
+    provider: openrouter
+    model: openai/gpt-4.1-nano
+    base_url: https://openrouter.ai/api/v1
+    description: "Fastest and cheapest, simple tasks"
+    max_tokens: 4096
+    context_limit: 1048576
+    input_price: 0.10
+    output_price: 0.40
+    extra_headers:
+      HTTP-Referer: "https://YOUR_SITE"
+      X-Title: "LLMRouter"
+
+  gpt-4o-mini:
+    provider: openrouter
+    model: openai/gpt-4o-mini
+    base_url: https://openrouter.ai/api/v1
+    description: "Fast and affordable, daily tasks"
+    max_tokens: 4096
+    context_limit: 128000
+    input_price: 0.15
+    output_price: 0.60
+    extra_headers:
+      HTTP-Referer: "https://YOUR_SITE"
+      X-Title: "LLMRouter"
+
+  gpt-4o:
+    provider: openrouter
+    model: openai/gpt-4o
+    base_url: https://openrouter.ai/api/v1
+    description: "Strong all-around model, complex tasks"
+    max_tokens: 4096
+    context_limit: 128000
+    input_price: 2.50
+    output_price: 10.00
+    extra_headers:
+      HTTP-Referer: "https://YOUR_SITE"
+      X-Title: "LLMRouter"
+
+  gpt-4.1:
+    provider: openrouter
+    model: openai/gpt-4.1
+    base_url: https://openrouter.ai/api/v1
+    description: "Latest GPT-4, best for complex reasoning"
+    max_tokens: 4096
+    context_limit: 1048576
+    input_price: 2.00
+    output_price: 8.00
+    extra_headers:
+      HTTP-Referer: "https://YOUR_SITE"
+      X-Title: "LLMRouter"
+
+  gpt-4.1-mini:
+    provider: openrouter
+    model: openai/gpt-4.1-mini
+    base_url: https://openrouter.ai/api/v1
+    description: "Fast GPT-4.1 variant, coding and logic"
+    max_tokens: 4096
+    context_limit: 1048576
+    input_price: 0.40
+    output_price: 1.60
+    extra_headers:
+      HTTP-Referer: "https://YOUR_SITE"
+      X-Title: "LLMRouter"
+
+  o4-mini:
+    provider: openrouter
+    model: openai/o4-mini
+    base_url: https://openrouter.ai/api/v1
+    description: "Advanced reasoning, math and science"
+    max_tokens: 4096
+    context_limit: 200000
+    input_price: 1.10
+    output_price: 4.40
+    extra_headers:
+      HTTP-Referer: "https://YOUR_SITE"
+      X-Title: "LLMRouter"
+
+  # ---- Anthropic via OpenRouter ----
+  claude-3.5-sonnet:
+    provider: openrouter
+    model: anthropic/claude-3.5-sonnet
+    base_url: https://openrouter.ai/api/v1
+    description: "Excellent coding, analysis and reasoning"
+    max_tokens: 4096
+    context_limit: 200000
+    input_price: 3.00
+    output_price: 15.00
+    extra_headers:
+      HTTP-Referer: "https://YOUR_SITE"
+      X-Title: "LLMRouter"
+
+  claude-sonnet-4:
+    provider: openrouter
+    model: anthropic/claude-sonnet-4-20250514
+    base_url: https://openrouter.ai/api/v1
+    description: "Latest Claude Sonnet, top-tier performance"
+    max_tokens: 4096
+    context_limit: 200000
+    input_price: 3.00
+    output_price: 15.00
+    extra_headers:
+      HTTP-Referer: "https://YOUR_SITE"
+      X-Title: "LLMRouter"
+
+  claude-3-haiku:
+    provider: openrouter
+    model: anthropic/claude-3-haiku
+    base_url: https://openrouter.ai/api/v1
+    description: "Fast Claude, good for simple tasks"
+    max_tokens: 4096
+    context_limit: 200000
+    input_price: 0.80
+    output_price: 4.00
+    extra_headers:
+      HTTP-Referer: "https://YOUR_SITE"
+      X-Title: "LLMRouter"
+
+  # ---- Google via OpenRouter ----
+  gemini-2.0-flash:
+    provider: openrouter
+    model: google/gemini-2.0-flash-001
+    base_url: https://openrouter.ai/api/v1
+    description: "Fast Google model, large context window"
+    max_tokens: 4096
+    context_limit: 1048576
+    input_price: 0.10
+    output_price: 0.40
+    extra_headers:
+      HTTP-Referer: "https://YOUR_SITE"
+      X-Title: "LLMRouter"
+
+  gemini-2.5-flash:
+    provider: openrouter
+    model: google/gemini-2.5-flash
+    base_url: https://openrouter.ai/api/v1
+    description: "Latest Gemini Flash, strong and fast"
+    max_tokens: 4096
+    context_limit: 1048576
+    input_price: 3.50
+    output_price: 15.00
+    extra_headers:
+      HTTP-Referer: "https://YOUR_SITE"
+      X-Title: "LLMRouter"
+
+  gemini-2.5-pro:
+    provider: openrouter
+    model: google/gemini-2.5-pro-exp-03-25
+    base_url: https://openrouter.ai/api/v1
+    description: "Most capable Google model, complex reasoning"
+    max_tokens: 4096
+    context_limit: 1048576
+    input_price: 1.25
+    output_price: 10.00
+    extra_headers:
+      HTTP-Referer: "https://YOUR_SITE"
+      X-Title: "LLMRouter"
+
+  # ---- DeepSeek via OpenRouter ----
+  deepseek-chat:
+    provider: openrouter
+    model: deepseek/deepseek-chat
+    base_url: https://openrouter.ai/api/v1
+    description: "Cost-effective, strong general-purpose model"
+    max_tokens: 4096
+    context_limit: 131072
+    input_price: 0.27
+    output_price: 1.10
+    extra_headers:
+      HTTP-Referer: "https://YOUR_SITE"
+      X-Title: "LLMRouter"
+
+  deepseek-reasoner:
+    provider: openrouter
+    model: deepseek/deepseek-reasoner
+    base_url: https://openrouter.ai/api/v1
+    description: "DeepSeek reasoning model, math and logic"
+    max_tokens: 4096
+    context_limit: 131072
+    input_price: 0.55
+    output_price: 2.19
+    extra_headers:
+      HTTP-Referer: "https://YOUR_SITE"
+      X-Title: "LLMRouter"
+
+  # ---- Open Models via OpenRouter ----
+  llama-4-maverick:
+    provider: openrouter
+    model: meta-llama/llama-4-maverick
+    base_url: https://openrouter.ai/api/v1
+    description: "Meta's latest open model, strong all-around"
+    max_tokens: 4096
+    context_limit: 131072
+    input_price: 0.20
+    output_price: 0.90
+    extra_headers:
+      HTTP-Referer: "https://YOUR_SITE"
+      X-Title: "LLMRouter"
+
+  qwen2.5-72b:
+    provider: openrouter
+    model: qwen/qwen-2.5-72b-instruct
+    base_url: https://openrouter.ai/api/v1
+    description: "Strong open model, multilingual support"
+    max_tokens: 4096
+    context_limit: 131072
+    input_price: 0.35
+    output_price: 0.40
+    extra_headers:
+      HTTP-Referer: "https://YOUR_SITE"
+      X-Title: "LLMRouter"
+
+  mistral-large:
+    provider: openrouter
+    model: mistral/mistral-large
+    base_url: https://openrouter.ai/api/v1
+    description: "Mistral flagship, strong multilingual coding"
+    max_tokens: 4096
+    context_limit: 131072
+    input_price: 2.00
+    output_price: 6.00
+    extra_headers:
+      HTTP-Referer: "https://YOUR_SITE"
+      X-Title: "LLMRouter"
+
+  # ================== Additional Models (commented out) ==================
+  # o3-mini:
+  #   provider: openrouter
+  #   model: openai/o3-mini
+  #   base_url: https://openrouter.ai/api/v1
+  #   description: "Advanced OpenAI reasoning model"
+  #   max_tokens: 4096
+  #   context_limit: 200000
+  #   input_price: 1.10
+  #   output_price: 4.40
+  #   extra_headers:
+  #     HTTP-Referer: "https://YOUR_SITE"
+  #     X-Title: "LLMRouter"
+  #
+  # gpt-4.1-nano-no-headers:
+  #   provider: openrouter
+  #   model: openai/gpt-4.1-nano
+  #   base_url: https://openrouter.ai/api/v1
+  #   description: "Fastest/cheapest, no extra headers"
+  #   max_tokens: 4096
+  #   context_limit: 1048576
+  #   input_price: 0.10
+  #   output_price: 0.40
+  #   # Note: extra_headers is optional. HTTP-Referer and X-Title help
+  #   # with OpenRouter rankings but are not required.
