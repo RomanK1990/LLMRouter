@@ -27,7 +27,12 @@ from .metrics import get_metrics_store, CallRecord
 def register_dashboard_routes(app: FastAPI, config, router, backend):
     """Register all dashboard routes on the FastAPI app."""
     import os
+    import json
     import yaml
+    from datetime import datetime
+
+    def _utc_now_short():
+        return datetime.utcnow().strftime("%Y%m%d_%H%M%S")
 
     config_path = getattr(config, "config_path", None)
 
@@ -119,6 +124,19 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
         count = store.clear_all()
         return {"ok": True, "deleted": count}
 
+    @app.post("/dashboard/api/calls/export")
+    async def api_export_calls():
+        export_dir = config.router.export_dir
+        if not export_dir:
+            raise HTTPException(status_code=400, detail="Export directory not configured in settings")
+        os.makedirs(export_dir, exist_ok=True)
+        store = get_metrics_store()
+        records = store.get_all(limit=100000)
+        filepath = os.path.join(export_dir, f"llmrouter_calls_{_utc_now_short()}.json")
+        with open(filepath, "w", encoding="utf-8") as f:
+            json.dump(records, f, ensure_ascii=False, indent=2, default=str)
+        return {"ok": True, "count": len(records), "path": filepath}
+
     @app.get("/dashboard/api/sessions")
     async def api_sessions(page: int = 1, limit: int = 50):
         store = get_metrics_store()
@@ -166,6 +184,7 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
             "port": config.port,
             "direct_model": r.direct_model,
             "routed_models": r.routed_models or list(config.llms.keys()),
+            "export_dir": r.export_dir or "",
             "rules": [
                 {"keywords": rule.get("keywords", []), "model": rule.get("model", "")}
                 for rule in r.rules
@@ -184,6 +203,7 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
         model: Optional[str] = None
         direct_model: Optional[str] = None
         routed_models: Optional[list] = None
+        export_dir: Optional[str] = None
         rules: Optional[list] = None
         llm_provider: Optional[str] = None
         llm_model: Optional[str] = None
@@ -227,6 +247,9 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
         if settings.routed_models is not None:
             config.router.routed_models = settings.routed_models
             changed.append(f"routed_models={settings.routed_models}")
+        if settings.export_dir is not None:
+            config.router.export_dir = settings.export_dir
+            changed.append(f"export_dir={settings.export_dir}")
 
         # Persist to YAML config file
         saved = False
@@ -262,6 +285,8 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
                     data["router"]["direct_model"] = settings.direct_model
                 if settings.routed_models is not None:
                     data["router"]["routed_models"] = settings.routed_models
+                if settings.export_dir is not None:
+                    data["router"]["export_dir"] = settings.export_dir
                 with open(config_path, "w", encoding="utf-8") as f:
                     yaml.safe_dump(data, f, default_flow_style=False, allow_unicode=True)
                 saved = True

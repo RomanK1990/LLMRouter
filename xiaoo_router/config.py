@@ -76,6 +76,7 @@ class RouterConfig:
     llmrouter_model_path: Optional[str] = None
     direct_model: Optional[str] = None
     routed_models: Optional[List[str]] = None
+    export_dir: str = ""
 
 
 @dataclass
@@ -171,6 +172,7 @@ class XiaooConfig:
             llmrouter_model_path=router_data.get("llmrouter", {}).get("model_path") or router_data.get("model_path"),
             direct_model=router_data.get("direct_model"),
             routed_models=router_data.get("routed_models"),
+            export_dir=router_data.get("export_dir", ""),
         )
 
         memory_data = data.get("memory", {}) or {}

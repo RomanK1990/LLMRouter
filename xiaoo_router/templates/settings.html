@@ -68,21 +68,14 @@
     </div>
 
     <div class="card">
-      <h3>API Keys</h3>
+      <h3>Export Directory</h3>
+      <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Directory for JSON export files.</p>
       <div class="form-group">
-        <label>DeepSeek API Key</label>
-        <input id="api-key-ds" type="password" placeholder="sk-...">
+        <label>Path</label>
+        <input id="export-dir" placeholder="/path/to/exports">
       </div>
-      <div class="form-group">
-        <label>NVIDIA API Key</label>
-        <input id="api-key-nv" type="password" placeholder="nvapi-...">
-      </div>
-      <div class="form-group">
-        <label>OpenAI API Key</label>
-        <input id="api-key-oai" type="password" placeholder="sk-...">
-      </div>
-      <button onclick="applyKeys()">Apply Keys</button>
-      <span id="keys-status" style="margin-left:12px;font-size:12px;color:var(--green)"></span>
+      <button onclick="applyExportDir()">Apply</button>
+      <span id="export-status" style="margin-left:12px;font-size:12px;color:var(--green)"></span>
     </div>
   </div>
 </div>
@@ -234,8 +227,16 @@ async function applyStrategy() {
   }
 }
 
-async function applyKeys() {
-  document.getElementById('keys-status').textContent = 'Keys accepted (runtime only)';
+async function applyExportDir() {
+  const exportDir = document.getElementById('export-dir').value.trim();
+  const r = await fetch('/dashboard/api/settings', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ export_dir: exportDir })
+  });
+  const d = await r.json();
+  if (r.ok) {
+    document.getElementById('export-status').textContent = 'Saved' + (d.saved ? ' (persisted to YAML)' : ' (runtime only)');
+  }
 }
 
 let ruleCount = 0;
@@ -285,6 +286,11 @@ async function initSettings() {
   routedModels = d.routed_models || [];
   renderRoutedList();
   refreshRoutedDropdown();
+
+  // Load export dir
+  if (d.export_dir) {
+    document.getElementById('export-dir').value = d.export_dir;
+  }
 
   // Populate LLMRouter fields
   if (d.llmrouter_name) document.getElementById('mlr-name').value = d.llmrouter_name;

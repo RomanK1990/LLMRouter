@@ -9,6 +9,7 @@
       </select>
     </div>
     <button class="danger" onclick="clearCalls()" style="margin-left:auto">Clear All Records</button>
+    <button onclick="exportCalls()">Export to JSON</button>
   </div>
 
   <table>
@@ -28,6 +29,25 @@ async function clearCalls() {
   const r = await fetch('/dashboard/api/calls', { method: 'DELETE' });
   const d = await r.json();
   if (d.ok) loadPage(1);
+}
+
+async function exportCalls() {
+  const btn = event.target;
+  btn.disabled = true;
+  btn.textContent = 'Exporting...';
+  try {
+    const r = await fetch('/dashboard/api/calls/export', { method: 'POST' });
+    const d = await r.json();
+    if (d.ok) {
+      alert(`Exported ${d.count} calls to:\n${d.path}`);
+    } else {
+      alert('Export failed: ' + (d.detail || 'unknown error'));
+    }
+  } catch (e) {
+    alert('Export failed: ' + e);
+  }
+  btn.disabled = false;
+  btn.textContent = 'Export to JSON';
 }
 
 async function loadPage(page) {
