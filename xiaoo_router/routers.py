@@ -265,7 +265,7 @@ User query: {query}"""
             result = response.json()
             full_response = result["choices"][0]["message"]["content"].strip()
             choice = full_response.lower()
-            choice_reason = result["choices"][0]["message"]["reasoning_content"].strip()
+            choice_reason = result["choices"][0]["message"]["reasoning_content"].strip() if "reasoning_content" in result["choices"][0]["message"] else ""
             full_reasoning = f"[ROUTING PROMPT]\n{prompt}\n\n[ROUTING RESPONSE]\n{full_response}\n[ROUTING REASON]\n{choice_reason}"
 
             choice = choice.strip('`"\'.,!?\n\r\t ')
