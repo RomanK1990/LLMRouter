@@ -18,6 +18,16 @@
         </select>
       </div>
 
+      <div id="routed-models-config">
+        <h3 style="margin:16px 0 8px;color:var(--text2)">Routed Models</h3>
+        <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Only these models will be used for routing. Leave empty to use all.</p>
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <select id="routed-model-select" style="flex:1"></select>
+          <button onclick="addRoutedModel()">Add</button>
+        </div>
+        <div id="routed-models-list" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+      </div>
+
       <div id="direct-config" style="display:none">
         <h3 style="margin:16px 0 8px;color:var(--text2)">Direct Model Selection</h3>
         <div class="form-group">
@@ -80,6 +90,49 @@
 <script>
 let availableModels = [];
 let modelConfigs = {};
+let routedModels = [];
+
+function refreshRoutedDropdown() {
+  const sel = document.getElementById('routed-model-select');
+  const current = sel.value;
+  sel.innerHTML = '';
+  const notSelected = availableModels.filter(m => !routedModels.includes(m));
+  if (notSelected.length === 0) {
+    sel.innerHTML = '<option value="" disabled>All models selected</option>';
+  } else {
+    for (const m of notSelected.sort()) {
+      sel.innerHTML += `<option value="${m}">${m}</option>`;
+    }
+    if (current && notSelected.includes(current)) sel.value = current;
+  }
+}
+
+function renderRoutedList() {
+  const list = document.getElementById('routed-models-list');
+  list.innerHTML = '';
+  for (const m of routedModels) {
+    const chip = document.createElement('span');
+    chip.className = 'model-badge';
+    chip.style.cssText = 'display:inline-flex;align-items:center;gap:4px;padding:4px 8px';
+    chip.innerHTML = `${m} <button class="danger" style="padding:0 4px;font-size:10px;line-height:1" onclick="removeRoutedModel('${m}')">x</button>`;
+    list.appendChild(chip);
+  }
+}
+
+function addRoutedModel() {
+  const sel = document.getElementById('routed-model-select');
+  const m = sel.value;
+  if (!m || routedModels.includes(m)) return;
+  routedModels.push(m);
+  renderRoutedList();
+  refreshRoutedDropdown();
+}
+
+function removeRoutedModel(m) {
+  routedModels = routedModels.filter(x => x !== m);
+  renderRoutedList();
+  refreshRoutedDropdown();
+}
 
 async function loadModels() {
   const [modelsResp, configsResp] = await Promise.all([
@@ -168,6 +221,9 @@ async function applyStrategy() {
   if (mlrConf) body.llmrouter_config = mlrConf;
   if (mlrPath) body.llmrouter_model_path = mlrPath;
 
+  // Routed models
+  body.routed_models = routedModels;
+
   const r = await fetch('/dashboard/api/settings', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify(body)
@@ -224,6 +280,11 @@ async function initSettings() {
   if (d.llm_model) {
     document.getElementById('llm-model-select').value = d.llm_model;
   }
+
+  // Load saved routed models
+  routedModels = d.routed_models || [];
+  renderRoutedList();
+  refreshRoutedDropdown();
 
   // Populate LLMRouter fields
   if (d.llmrouter_name) document.getElementById('mlr-name').value = d.llmrouter_name;

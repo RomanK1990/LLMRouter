@@ -498,6 +498,12 @@ class XiaooRouter:
 
     async def select_model(self, query: str, user: Optional[str] = None) -> str:
         models = list(self.config.llms.keys())
+
+        # Filter to routed_models if configured
+        routed = self.config.router.routed_models
+        if routed:
+            models = [m for m in models if m in routed]
+
         self._last_llm_reasoning = ""
         
         if not models:

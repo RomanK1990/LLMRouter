@@ -165,6 +165,7 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
             "host": config.host,
             "port": config.port,
             "direct_model": r.direct_model,
+            "routed_models": r.routed_models or list(config.llms.keys()),
             "rules": [
                 {"keywords": rule.get("keywords", []), "model": rule.get("model", "")}
                 for rule in r.rules
@@ -182,6 +183,7 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
         strategy: Optional[str] = None
         model: Optional[str] = None
         direct_model: Optional[str] = None
+        routed_models: Optional[list] = None
         rules: Optional[list] = None
         llm_provider: Optional[str] = None
         llm_model: Optional[str] = None
@@ -222,6 +224,9 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
         if settings.direct_model is not None:
             config.router.direct_model = settings.direct_model
             changed.append(f"direct_model={settings.direct_model}")
+        if settings.routed_models is not None:
+            config.router.routed_models = settings.routed_models
+            changed.append(f"routed_models={settings.routed_models}")
 
         # Persist to YAML config file
         saved = False
@@ -255,6 +260,8 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
                     data["router"]["llmrouter"]["model_path"] = settings.llmrouter_model_path
                 if settings.direct_model is not None:
                     data["router"]["direct_model"] = settings.direct_model
+                if settings.routed_models is not None:
+                    data["router"]["routed_models"] = settings.routed_models
                 with open(config_path, "w", encoding="utf-8") as f:
                     yaml.safe_dump(data, f, default_flow_style=False, allow_unicode=True)
                 saved = True
