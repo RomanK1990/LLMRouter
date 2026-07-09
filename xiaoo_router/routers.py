@@ -38,6 +38,7 @@ LOCAL_PROVIDER_HINTS = {
     "huggingface_cli",
 }
 
+
 def _safe_log(message: Any) -> None:
     text = str(message)
     try:
@@ -57,7 +58,9 @@ def _is_local_base_url(base_url: str) -> bool:
     )
 
 
-def _resolve_auth_mode(provider: str, base_url: str, auth_mode: str = "auto", local: Optional[bool] = None) -> str:
+def _resolve_auth_mode(
+    provider: str, base_url: str, auth_mode: str = "auto", local: Optional[bool] = None
+) -> str:
     mode = (auth_mode or "auto").strip().lower()
     if mode in ("none", "bearer"):
         return mode
@@ -96,7 +99,9 @@ def select_by_rules(query: str, models: List[str], rules: List[Dict]) -> str:
     return models[0]
 
 
-def select_by_random(models: List[str], weights: Optional[Dict[str, int]] = None) -> str:
+def select_by_random(
+    models: List[str], weights: Optional[Dict[str, int]] = None
+) -> str:
     """Random routing with optional weights."""
     if weights:
         weighted_list = []
@@ -213,7 +218,9 @@ async def select_by_llm(
 
     memory_lines: List[str] = []
     if memory_items:
-        max_chars = int(getattr(getattr(config, "memory", None), "max_prompt_chars", 200) or 200)
+        max_chars = int(
+            getattr(getattr(config, "memory", None), "max_prompt_chars", 200) or 200
+        )
         for item in memory_items:
             m = (item.get("model") or "").strip()
             if m not in models:
@@ -244,7 +251,7 @@ Available models:
 {chr(10).join(model_descriptions)}
 
 IMPORTANT: Only return the model name, nothing else!
-Model names: {', '.join(models)}
+Model names: {", ".join(models)}
 {memory_block}
 
 User query: {query}"""
@@ -275,10 +282,14 @@ User query: {query}"""
             result = response.json()
             full_response = result["choices"][0]["message"]["content"].strip()
             choice = full_response.lower()
-            choice_reason = result["choices"][0]["message"]["reasoning_content"].strip() if "reasoning_content" in result["choices"][0]["message"] else ""
+            choice_reason = (
+                result["choices"][0]["message"]["reasoning_content"].strip()
+                if "reasoning_content" in result["choices"][0]["message"]
+                else ""
+            )
             full_reasoning = f"[ROUTING PROMPT]\n{prompt}\n\n[ROUTING RESPONSE]\n{full_response}\n[ROUTING REASON]\n{choice_reason}"
 
-            choice = choice.strip('`"\'.,!?\n\r\t ')
+            choice = choice.strip("`\"'.,!?\n\r\t ")
             choice = choice.split("\n")[0]
             choice = choice.split()[0] if choice.split() else choice
 
@@ -300,6 +311,7 @@ User query: {query}"""
 # LLMRouter ML-based Routers
 # ============================================================
 
+
 class LLMRouterAdapter:
     """Adapter for LLMRouter ML-based routers."""
 
@@ -320,7 +332,8 @@ class LLMRouterAdapter:
         if self.config_path:
             explicit = self.config_path
             explicit_abs = (
-                explicit if os.path.isabs(explicit)
+                explicit
+                if os.path.isabs(explicit)
                 else os.path.join(self.project_root, explicit)
             )
 
@@ -334,9 +347,21 @@ class LLMRouterAdapter:
             )
 
         candidates = [
-            os.path.join(self.project_root, "configs", "model_config_test", f"{self.router_name}.yaml"),
-            os.path.join(self.project_root, "custom_routers", self.router_name, "config.yaml"),
-            os.path.join(self.project_root, "configs", "model_config_train", f"{self.router_name}.yaml"),
+            os.path.join(
+                self.project_root,
+                "configs",
+                "model_config_test",
+                f"{self.router_name}.yaml",
+            ),
+            os.path.join(
+                self.project_root, "custom_routers", self.router_name, "config.yaml"
+            ),
+            os.path.join(
+                self.project_root,
+                "configs",
+                "model_config_train",
+                f"{self.router_name}.yaml",
+            ),
         ]
 
         for candidate in candidates:
@@ -363,6 +388,7 @@ class LLMRouterAdapter:
         loader_fn = None
         try:
             from llmrouter.cli.router_inference import ROUTER_REGISTRY, load_router
+
             router_registry = ROUTER_REGISTRY
             loader_fn = load_router
         except ImportError as error:
@@ -407,15 +433,22 @@ class LLMRouterAdapter:
 
         try:
             import importlib
-            module = importlib.import_module(f"custom_routers.{self.router_name}.router")
+
+            module = importlib.import_module(
+                f"custom_routers.{self.router_name}.router"
+            )
             for attr in dir(module):
                 router_cls = getattr(module, attr)
                 if not isinstance(router_cls, type):
                     continue
-                if not hasattr(router_cls, "route_single") or not hasattr(router_cls, "route_batch"):
+                if not hasattr(router_cls, "route_single") or not hasattr(
+                    router_cls, "route_batch"
+                ):
                     continue
                 try:
-                    self.router = self._call_loader_safely(router_cls, yaml_path=resolved_config)
+                    self.router = self._call_loader_safely(
+                        router_cls, yaml_path=resolved_config
+                    )
                 except TypeError:
                     self.router = self._call_loader_safely(router_cls, resolved_config)
                 _safe_log(
@@ -426,7 +459,9 @@ class LLMRouterAdapter:
         except ImportError:
             pass
         except Exception as error:
-            _safe_log(f"[Router] Warning: Failed to load custom router '{self.router_name}': {error}")
+            _safe_log(
+                f"[Router] Warning: Failed to load custom router '{self.router_name}': {error}"
+            )
             self.router = None
             return
 
@@ -452,7 +487,10 @@ class LLMRouterAdapter:
                 return model_name
             if model_name:
                 for candidate in available_models:
-                    if model_name.lower() in candidate.lower() or candidate.lower() in model_name.lower():
+                    if (
+                        model_name.lower() in candidate.lower()
+                        or candidate.lower() in model_name.lower()
+                    ):
                         return candidate
             return random.choice(available_models)
         except Exception as error:
@@ -463,6 +501,7 @@ class LLMRouterAdapter:
 # ============================================================
 # Main Router Class
 # ============================================================
+
 
 class XiaooRouter:
     """Main router that supports all strategies."""
@@ -481,7 +520,9 @@ class XiaooRouter:
                 )
                 _safe_log(f"[Memory] Enabled: {self._memory_bank.path}")
             except Exception as error:
-                _safe_log(f"[Memory] Warning: failed to initialize memory bank: {error}")
+                _safe_log(
+                    f"[Memory] Warning: failed to initialize memory bank: {error}"
+                )
                 self._memory_bank = None
 
     def _ensure_llmrouter_adapter(self) -> None:
@@ -501,11 +542,11 @@ class XiaooRouter:
 
         # Filter to routed_models if configured
         routed = self.config.router.routed_models
-        if routed:
+        if routed and self.config.router.strategy != "direct":
             models = [m for m in models if m in routed]
 
         self._last_llm_reasoning = ""
-        
+
         if not models:
             return "default"
         if len(models) == 1:
@@ -518,7 +559,9 @@ class XiaooRouter:
             if direct_model and direct_model in models:
                 _safe_log(f"[Router] Strategy=direct -> {direct_model}")
                 return direct_model
-            _safe_log(f"[Router] Direct model '{direct_model}' not in available models, using first")
+            _safe_log(
+                f"[Router] Direct model '{direct_model}' not in available models, using first"
+            )
             return models[0]
 
         if strategy == "rules":
@@ -570,7 +613,9 @@ class XiaooRouter:
                 except Exception as error:  # pragma: no cover
                     _safe_log(f"[Memory] Warning: retrieve failed: {error}")
 
-            selected, reasoning = await select_by_llm(query, models, self.config, memory_items=memory_items)
+            selected, reasoning = await select_by_llm(
+                query, models, self.config, memory_items=memory_items
+            )
             self._last_llm_reasoning = reasoning
             _safe_log(f"[Router] Strategy=llm -> {selected}")
             self.record_route(query, selected, user=user)
@@ -579,7 +624,9 @@ class XiaooRouter:
         _safe_log(f"[Router] Unknown strategy '{strategy}', using random")
         return random.choice(models)
 
-    def record_route(self, query: str, selected_model: str, user: Optional[str] = None) -> None:
+    def record_route(
+        self, query: str, selected_model: str, user: Optional[str] = None
+    ) -> None:
         if self._memory_bank is None:
             return
         try:
@@ -593,12 +640,19 @@ class XiaooRouter:
             _safe_log(f"[Memory] Warning: store failed: {error}")
 
     def get_available_routers(self) -> List[str]:
-        available = ["rules", "random", "round_robin", "smallest_llm", "largest_llm", "llm"]
+        available = [
+            "rules",
+            "random",
+            "round_robin",
+            "smallest_llm",
+            "largest_llm",
+            "llm",
+        ]
         available.extend(["randomrouter", "thresholdrouter"])
         try:
             from llmrouter.cli.router_inference import ROUTER_REGISTRY
+
             available.extend(list(ROUTER_REGISTRY.keys()))
         except ImportError:
             pass
         return list(set(available))
-
