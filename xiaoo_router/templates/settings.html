@@ -68,6 +68,35 @@
     </div>
 
     <div class="card">
+      <h3>OpenRouter Models</h3>
+      <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Fetch all models with current prices from the OpenRouter API, filter, select and save the ones you need.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+        <button id="fetch-or-btn" onclick="fetchOpenRouterModels()">Fetch from OpenRouter</button>
+        <button id="fetch-or-save-btn" onclick="fetchOpenRouterModels(true)" style="background:var(--green)">Fetch & Save</button>
+        <button id="save-selected-btn" onclick="saveSelectedModels()" style="display:none;background:var(--green)">Save Selected (<span id="sel-count">0</span>)</button>
+      </div>
+      <div id="or-filters" style="display:none;margin-bottom:8px;gap:8px;align-items:center;flex-wrap:wrap">
+        <input id="or-search" placeholder="Search models..." style="flex:1;min-width:120px" oninput="renderORTable()">
+        <select id="or-arch-filter" onchange="renderORTable()" style="min-width:100px">
+          <option value="">All types</option>
+        </select>
+        <label style="font-size:12px;display:flex;align-items:center;gap:4px;white-space:nowrap">
+          <input type="checkbox" id="or-free-only" onchange="renderORTable()"> Free only
+        </label>
+        <button onclick="toggleAllOR()" style="font-size:12px;padding:2px 8px">Select All</button>
+        <button onclick="deselectAllOR()" style="font-size:12px;padding:2px 8px">Deselect All</button>
+      </div>
+      <div id="or-save-options" style="display:none;margin-bottom:8px;font-size:12px">
+        <select id="or-refresh-option">
+          <option value="merge">Merge (keep existing)</option>
+          <option value="replace">Replace all existing OR models</option>
+        </select>
+      </div>
+      <div id="fetch-or-status" style="margin-top:8px;font-size:12px;color:var(--text2)"></div>
+      <div id="fetch-or-results" style="margin-top:8px;max-height:400px;overflow-y:auto"></div>
+    </div>
+
+    <div class="card">
       <h3>Export Directory</h3>
       <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Directory for JSON export files.</p>
       <div class="form-group">
@@ -224,6 +253,182 @@ async function applyStrategy() {
   const d = await r.json();
   if (r.ok) {
     document.getElementById('strategy-status').textContent = 'Saved' + (d.saved ? ' (persisted to YAML)' : ' (runtime only)');
+  }
+}
+
+let fetchedOpenRouterModels = [];
+
+async function fetchOpenRouterModels(save) {
+  const btn = document.getElementById('fetch-or-btn');
+  const saveBtn = document.getElementById('fetch-or-save-btn');
+  const saveSelectedBtn = document.getElementById('save-selected-btn');
+  const status = document.getElementById('fetch-or-status');
+  const filters = document.getElementById('or-filters');
+  const saveOptions = document.getElementById('or-save-options');
+
+  btn.disabled = true;
+  saveBtn.disabled = true;
+  saveSelectedBtn.style.display = 'none';
+  filters.style.display = 'none';
+  saveOptions.style.display = 'none';
+  status.innerHTML = '<span style="color:var(--yellow)">Fetching from OpenRouter API...</span>';
+  document.getElementById('fetch-or-results').innerHTML = '';
+
+  try {
+    const r = await fetch('/dashboard/api/fetch_openrouter_models', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ save: false })
+    });
+    const d = await r.json();
+
+    if (!r.ok) {
+      status.innerHTML = `<span style="color:var(--red)">Error: ${d.detail || 'Unknown'}</span>`;
+      return;
+    }
+
+    fetchedOpenRouterModels = d.models.map(m => ({...m, _checked: true}));
+    status.innerHTML = `<span style="color:var(--green)">Fetched ${d.count} models</span>`;
+
+    // Populate architecture filter dropdown
+    const archSet = new Set();
+    for (const m of d.models) {
+      if (m.architecture) archSet.add(m.architecture);
+    }
+    const archFilter = document.getElementById('or-arch-filter');
+    archFilter.innerHTML = '<option value="">All types</option>';
+    for (const a of [...archSet].sort()) {
+      archFilter.innerHTML += `<option value="${a}">${a}</option>`;
+    }
+
+    filters.style.display = 'flex';
+    saveSelectedBtn.style.display = 'inline-block';
+    saveOptions.style.display = 'block';
+    renderORTable();
+
+    if (save) {
+      await saveSelectedModels();
+    }
+  } catch (e) {
+    status.innerHTML = `<span style="color:var(--red)">Network error: ${e.message}</span>`;
+  } finally {
+    btn.disabled = false;
+    saveBtn.disabled = false;
+  }
+}
+
+function renderORTable() {
+  const search = (document.getElementById('or-search').value || '').toLowerCase();
+  const archFilter = document.getElementById('or-arch-filter').value;
+  const freeOnly = document.getElementById('or-free-only').checked;
+
+  let filtered = fetchedOpenRouterModels;
+  if (search) {
+    filtered = filtered.filter(m =>
+      m.id.toLowerCase().includes(search) ||
+      (m.description || '').toLowerCase().includes(search) ||
+      (m.name || '').toLowerCase().includes(search)
+    );
+  }
+  if (archFilter) {
+    filtered = filtered.filter(m => m.architecture === archFilter);
+  }
+  if (freeOnly) {
+    filtered = filtered.filter(m => m.input_price === 0 && m.output_price === 0);
+  }
+
+  const selectedCount = fetchedOpenRouterModels.filter(m => m._checked).length;
+  document.getElementById('sel-count').textContent = selectedCount;
+
+  let html = '<table style="width:100%;font-size:12px;border-collapse:collapse">';
+  html += `<tr style="color:var(--text2)">
+    <th style="width:24px;padding:4px"><input type="checkbox" onclick="event.stopPropagation()" onchange="bulkCheckAll(this.checked)" title="Toggle visible"></th>
+    <th style="text-align:left;padding:4px">Model</th>
+    <th style="text-align:left;padding:4px">Type</th>
+    <th style="text-align:right;padding:4px">In $/1M</th>
+    <th style="text-align:right;padding:4px">Out $/1M</th>
+    <th style="text-align:right;padding:4px">Context</th>
+  </tr>`;
+  for (const m of filtered) {
+    const checked = m._checked ? 'checked' : '';
+    html += `<tr style="border-bottom:1px solid var(--border)">
+      <td style="padding:4px"><input type="checkbox" ${checked} onchange="fetchedOpenRouterModels.find(x=>x.id==='${m.id.replace(/'/g, "\\'")}')._checked=this.checked; updateSelCount()"></td>
+      <td style="padding:4px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${m.id}">${m.id}</td>
+      <td style="padding:4px;font-size:11px;color:var(--text2)">${m.architecture || '-'}</td>
+      <td style="text-align:right;padding:4px">${m.input_price}</td>
+      <td style="text-align:right;padding:4px">${m.output_price}</td>
+      <td style="text-align:right;padding:4px">${m.context_length.toLocaleString()}</td>
+    </tr>`;
+  }
+  html += '</table>';
+  document.getElementById('fetch-or-results').innerHTML = html;
+}
+
+function bulkCheckAll(checked) {
+  const search = (document.getElementById('or-search').value || '').toLowerCase();
+  const archFilter = document.getElementById('or-arch-filter').value;
+  const freeOnly = document.getElementById('or-free-only').checked;
+
+  for (const m of fetchedOpenRouterModels) {
+    let match = true;
+    if (search) {
+      match = m.id.toLowerCase().includes(search) ||
+        (m.description || '').toLowerCase().includes(search) ||
+        (m.name || '').toLowerCase().includes(search);
+    }
+    if (archFilter) match = match && m.architecture === archFilter;
+    if (freeOnly) match = match && m.input_price === 0 && m.output_price === 0;
+    if (match) m._checked = checked;
+  }
+  renderORTable();
+}
+
+function toggleAllOR() {
+  for (const m of fetchedOpenRouterModels) m._checked = true;
+  renderORTable();
+}
+
+function deselectAllOR() {
+  for (const m of fetchedOpenRouterModels) m._checked = false;
+  renderORTable();
+}
+
+function updateSelCount() {
+  const count = fetchedOpenRouterModels.filter(m => m._checked).length;
+  document.getElementById('sel-count').textContent = count;
+}
+
+async function saveSelectedModels() {
+  const selected = fetchedOpenRouterModels.filter(m => m._checked);
+  if (!selected.length) {
+    document.getElementById('fetch-or-status').innerHTML = '<span style="color:var(--yellow)">No models selected</span>';
+    return;
+  }
+  const status = document.getElementById('fetch-or-status');
+  const saveSelectedBtn = document.getElementById('save-selected-btn');
+  const refresh = document.getElementById('or-refresh-option');
+  const replaceExisting = refresh.value === 'replace';
+
+  saveSelectedBtn.disabled = true;
+  status.innerHTML = `<span style="color:var(--yellow)">Saving ${selected.length} models to config...</span>`;
+
+  const cleanModels = selected.map(m => ({id: m.id, name: m.name, input_price: m.input_price, output_price: m.output_price, context_length: m.context_length, description: m.description, architecture: m.architecture}));
+  try {
+    const r = await fetch('/dashboard/api/fetch_openrouter_models', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ save: true, replace_existing: replaceExisting, models: cleanModels })
+    });
+    const d = await r.json();
+
+    if (!r.ok) {
+      status.innerHTML = `<span style="color:var(--red)">Error: ${d.detail || 'Unknown'}</span>`;
+      return;
+    }
+
+    status.innerHTML = `<span style="color:var(--green)">Saved ${d.newly_saved} newly added models to config. Reload page to sync dropdowns.</span>`;
+  } catch (e) {
+    status.innerHTML = `<span style="color:var(--red)">Error: ${e.message}</span>`;
+  } finally {
+    saveSelectedBtn.disabled = false;
   }
 }
 

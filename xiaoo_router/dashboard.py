@@ -22,6 +22,7 @@ from pydantic import BaseModel
 from typing import Optional, Dict, Any
 
 from .metrics import get_metrics_store, CallRecord
+from .config import LLMConfig
 
 
 def register_dashboard_routes(app: FastAPI, config, router, backend):
@@ -173,6 +174,142 @@ def register_dashboard_routes(app: FastAPI, config, router, backend):
             "total": total,
             "page": page,
             "pages": max(1, (total + limit - 1) // limit),
+        }
+
+    class FetchOpenRouterRequest(BaseModel):
+        api_key: Optional[str] = None
+        save: bool = False
+        replace_existing: bool = False
+        referer: Optional[str] = None
+        title: Optional[str] = None
+        models: Optional[list] = None  # Pre-fetched models to save (skip API call)
+
+    @app.post("/dashboard/api/fetch_openrouter_models")
+    async def api_fetch_openrouter_models(req: FetchOpenRouterRequest):
+        import httpx
+
+        models = []
+        saved_count = 0
+
+        # If models are provided by the frontend, skip the API call
+        if req.models and req.save:
+            models = req.models
+        else:
+            key = req.api_key or config.api_keys.get("openrouter") or os.getenv("OPENROUTER_API_KEY")
+            if not key:
+                raise HTTPException(status_code=400, detail="OpenRouter API key not configured. Set OPENROUTER_API_KEY in .env or api_keys.openrouter in config.")
+
+            headers = {"Authorization": f"Bearer {key}"}
+            if req.referer:
+                headers["HTTP-Referer"] = req.referer
+            if req.title:
+                headers["X-Title"] = req.title
+
+            try:
+                async with httpx.AsyncClient() as client:
+                    resp = await client.get(
+                        "https://openrouter.ai/api/v1/models",
+                        headers=headers,
+                        timeout=30.0
+                    )
+                    if resp.status_code != 200:
+                        raise HTTPException(status_code=502, detail=f"OpenRouter API error: {resp.status_code} — {resp.text[:300]}")
+                    data = resp.json()
+            except httpx.TimeoutException:
+                raise HTTPException(status_code=504, detail="Timeout fetching OpenRouter models")
+            except httpx.RequestError as e:
+                raise HTTPException(status_code=502, detail=f"Failed to reach OpenRouter: {str(e)}")
+
+            for entry in data.get("data", []):
+                model_id = entry.get("id", "")
+                if not model_id:
+                    continue
+                pricing = entry.get("pricing", {})
+                input_price = float(pricing.get("prompt", "0") or "0") * 1_000_000
+                output_price = float(pricing.get("completion", "0") or "0") * 1_000_000
+                ctx = entry.get("context_length", 32768)
+                description = entry.get("description", "") or entry.get("name", "")
+                arch = entry.get("architecture", {})
+                arch_type = arch.get("modality", "") if isinstance(arch, dict) else str(arch or "")
+                if not arch_type:
+                    arch_type = entry.get("type", "") or entry.get("architecture", "")
+
+                models.append({
+                    "id": model_id,
+                    "name": entry.get("name", model_id),
+                    "input_price": round(input_price, 4),
+                    "output_price": round(output_price, 4),
+                    "context_length": ctx,
+                    "description": description,
+                    "architecture": arch_type,
+                })
+
+        # Save to YAML config if requested
+        if req.save and config_path and os.path.exists(config_path):
+            try:
+                with open(config_path, "r", encoding="utf-8") as f:
+                    data = yaml.safe_load(f) or {}
+                if "llms" not in data:
+                    data["llms"] = {}
+
+                extra_h = {}
+                if req.referer:
+                    extra_h["HTTP-Referer"] = req.referer
+                if req.title:
+                    extra_h["X-Title"] = req.title
+                if not extra_h:
+                    extra_h = {"HTTP-Referer": "https://YOUR_SITE", "X-Title": "LLMRouter"}
+
+                if req.replace_existing:
+                    existing_keys = list(data["llms"].keys())
+                    for k in existing_keys:
+                        cfg = data["llms"][k]
+                        if isinstance(cfg, dict) and cfg.get("provider") == "openrouter":
+                            del data["llms"][k]
+
+                for m in models:
+                    short_name = m["id"].replace("/", "-").replace(".", "-")
+                    if short_name not in data["llms"]:
+                        data["llms"][short_name] = {
+                            "provider": "openrouter",
+                            "model": m["id"],
+                            "base_url": "https://openrouter.ai/api/v1",
+                            "description": m["description"],
+                            "max_tokens": 4096,
+                            "context_limit": m["context_length"],
+                            "input_price": m["input_price"],
+                            "output_price": m["output_price"],
+                            "extra_headers": extra_h,
+                        }
+                        saved_count += 1
+
+                with open(config_path, "w", encoding="utf-8") as f:
+                    yaml.safe_dump(data, f, default_flow_style=False, allow_unicode=True)
+
+                # Reload saved models into running config
+                for m in models:
+                    short_name = m["id"].replace("/", "-").replace(".", "-")
+                    if short_name not in config.llms:
+                        config.llms[short_name] = LLMConfig(
+                            name=short_name,
+                            provider="openrouter",
+                            model_id=m["id"],
+                            base_url="https://openrouter.ai/api/v1",
+                            description=m["description"],
+                            input_price=m["input_price"],
+                            output_price=m["output_price"],
+                            context_limit=m["context_length"],
+                            max_tokens=4096,
+                            extra_headers=extra_h,
+                        )
+            except Exception as e:
+                print(f"[Dashboard] Failed to persist OpenRouter models: {e}")
+
+        return {
+            "ok": True,
+            "count": len(models),
+            "models": models,
+            "newly_saved": saved_count,
         }
 
     @app.get("/dashboard/api/settings/current")
