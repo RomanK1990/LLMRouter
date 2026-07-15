@@ -1,119 +1,189 @@
+<style>
+.settings-tabs { display: flex; gap: 0; margin-bottom: 20px; border-bottom: 2px solid var(--border); }
+.settings-tab { padding: 10px 24px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text2); border: none; background: none; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: .15s; }
+.settings-tab:hover { color: var(--text); }
+.settings-tab.active { color: var(--accent2); border-bottom-color: var(--accent); }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+.desc-expand { display: inline-block; cursor: pointer; color: var(--accent2); font-size: 11px; margin-left: 4px; user-select: none; }
+.desc-expand:hover { color: var(--text); }
+.desc-full { color: var(--text2); font-size: 12px; line-height: 1.4; margin-top: 4px; padding-left: 8px; border-left: 2px solid var(--border); }
+.desc-preview { color: var(--text2); font-size: 12px; }
+</style>
+
 <h1>Settings</h1>
 
-<div class="row">
-  <div class="col">
-    <div class="card">
-      <h3>Routing Strategy</h3>
-      <div class="form-group">
-        <label>Strategy</label>
-        <select id="strategy-select" onchange="previewStrategy()">
-          <option value="direct">Direct (no routing)</option>
-          <option value="random">Random</option>
-          <option value="round_robin">Round Robin</option>
-          <option value="smallest_llm">Smallest LLM (by size)</option>
-          <option value="largest_llm">Largest LLM (by size)</option>
-          <option value="rules">Rules (keyword-based)</option>
-          <option value="llm">LLM-based</option>
-          <option value="llmrouter">LLMRouter ML-based</option>
-        </select>
-      </div>
+<div class="settings-tabs">
+  <button class="settings-tab active" onclick="switchTab('routing')">Routing</button>
+  <button class="settings-tab" onclick="switchTab('models')">Available Models</button>
+</div>
 
-      <div id="routed-models-config">
-        <h3 style="margin:16px 0 8px;color:var(--text2)">Routed Models</h3>
-        <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Only these models will be used for routing. Leave empty to use all.</p>
-        <div style="display:flex;gap:8px;margin-bottom:8px">
-          <select id="routed-model-select" style="flex:1"></select>
-          <button onclick="addRoutedModel()">Add</button>
-        </div>
-        <div id="routed-models-list" style="display:flex;flex-wrap:wrap;gap:6px"></div>
-      </div>
-
-      <div id="direct-config" style="display:none">
-        <h3 style="margin:16px 0 8px;color:var(--text2)">Direct Model Selection</h3>
+<!-- ===================== ROUTING TAB ===================== -->
+<div id="tab-routing" class="tab-panel active">
+  <div class="row">
+    <div class="col">
+      <div class="card">
+        <h3>Routing Strategy</h3>
         <div class="form-group">
-          <label>Target Model</label>
-          <select id="direct-model-select"></select>
+          <label>Strategy</label>
+          <select id="strategy-select" onchange="previewStrategy()">
+            <option value="direct">Direct (no routing)</option>
+            <option value="random">Random</option>
+            <option value="round_robin">Round Robin</option>
+            <option value="smallest_llm">Smallest LLM (by size)</option>
+            <option value="largest_llm">Largest LLM (by size)</option>
+            <option value="rules">Rules (keyword-based)</option>
+            <option value="llm">LLM-based</option>
+            <option value="llmrouter">LLMRouter ML-based</option>
+          </select>
         </div>
-      </div>
 
-      <div id="rules-config" style="display:none">
-        <h3 style="margin:16px 0 8px;color:var(--text2)">Keyword Rules</h3>
-        <div id="rules-list"></div>
-        <button onclick="addRule()" style="margin-top:8px">+ Add Rule</button>
-      </div>
+        <div id="routed-models-config">
+          <h3 style="margin:16px 0 8px;color:var(--text2)">Routed Models</h3>
+          <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Only these models will be used for routing. Leave empty to use all.</p>
+          <div style="display:flex;gap:8px;margin-bottom:8px">
+            <select id="routed-model-select" style="flex:1"></select>
+            <button onclick="addRoutedModel()">Add</button>
+          </div>
+          <div id="routed-models-list" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+        </div>
 
-      <div id="llm-config" style="display:none">
-        <h3 style="margin:16px 0 8px;color:var(--text2)">LLM Router Model</h3>
-        <div class="form-group"><label>Router Model</label><select id="llm-model-select"></select></div>
-      </div>
+        <div id="direct-config" style="display:none">
+          <h3 style="margin:16px 0 8px;color:var(--text2)">Direct Model Selection</h3>
+          <div class="form-group">
+            <label>Target Model</label>
+            <select id="direct-model-select"></select>
+          </div>
+        </div>
 
-      <div id="llmrouter-config" style="display:none">
-        <h3 style="margin:16px 0 8px;color:var(--text2)">ML Router</h3>
-        <div class="form-group"><label>Router Name</label><input id="mlr-name" placeholder="knnrouter"></div>
-        <div class="form-group"><label>Config Path</label><input id="mlr-config" placeholder="configs/model_config_test/knnrouter.yaml"></div>
-        <div class="form-group"><label>Model Path</label><input id="mlr-model" placeholder="saved_models/knnrouter.pkl"></div>
-      </div>
+        <div id="rules-config" style="display:none">
+          <h3 style="margin:16px 0 8px;color:var(--text2)">Keyword Rules</h3>
+          <div id="rules-list"></div>
+          <button onclick="addRule()" style="margin-top:8px">+ Add Rule</button>
+        </div>
 
-      <button onclick="applyStrategy()" style="margin-top:16px">Apply Strategy</button>
-      <span id="strategy-status" style="margin-left:12px;font-size:12px;color:var(--green)"></span>
+        <div id="llm-config" style="display:none">
+          <h3 style="margin:16px 0 8px;color:var(--text2)">LLM Router Model</h3>
+          <div class="form-group"><label>Router Model</label><select id="llm-model-select"></select></div>
+        </div>
+
+        <div id="llmrouter-config" style="display:none">
+          <h3 style="margin:16px 0 8px;color:var(--text2)">ML Router</h3>
+          <div class="form-group"><label>Router Name</label><input id="mlr-name" placeholder="knnrouter"></div>
+          <div class="form-group"><label>Config Path</label><input id="mlr-config" placeholder="configs/model_config_test/knnrouter.yaml"></div>
+          <div class="form-group"><label>Model Path</label><input id="mlr-model" placeholder="saved_models/knnrouter.pkl"></div>
+        </div>
+
+        <button onclick="applyStrategy()" style="margin-top:16px">Apply Strategy</button>
+        <span id="strategy-status" style="margin-left:12px;font-size:12px;color:var(--green)"></span>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="card">
+        <h3>Export Directory</h3>
+        <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Directory for JSON export files.</p>
+        <div class="form-group">
+          <label>Path</label>
+          <input id="export-dir" placeholder="/path/to/exports">
+        </div>
+        <button onclick="applyExportDir()">Apply</button>
+        <span id="export-status" style="margin-left:12px;font-size:12px;color:var(--green)"></span>
+      </div>
     </div>
   </div>
+</div>
 
-  <div class="col">
-    <div class="card">
-      <h3>Available Models</h3>
-      <div id="models-list">
-        <div style="color:var(--text2);font-size:13px">Loading...</div>
+<!-- ===================== MODELS TAB ===================== -->
+<div id="tab-models" class="tab-panel">
+  <div class="row">
+    <div class="col">
+      <div class="card">
+        <h3>Configured Models</h3>
+        <p style="font-size:12px;color:var(--text2);margin:0 0 8px">
+          Models defined in YAML config. <span style="cursor:pointer;color:var(--accent2)" onclick="toggleAllDescs()">{expand all}</span>
+        </p>
+        <div id="models-list">
+          <div style="color:var(--text2);font-size:13px">Loading...</div>
+        </div>
       </div>
     </div>
-
-    <div class="card">
-      <h3>OpenRouter Models</h3>
-      <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Fetch all models with current prices from the OpenRouter API, filter, select and save the ones you need.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
-        <button id="fetch-or-btn" onclick="fetchOpenRouterModels()">Fetch from OpenRouter</button>
-        <button id="fetch-or-save-btn" onclick="fetchOpenRouterModels(true)" style="background:var(--green)">Fetch & Save</button>
-        <button id="save-selected-btn" onclick="saveSelectedModels()" style="display:none;background:var(--green)">Save Selected (<span id="sel-count">0</span>)</button>
+    <div class="col">
+      <div class="card">
+        <h3>OpenRouter Models</h3>
+        <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Fetch all models with current prices from the OpenRouter API, filter, select and save the ones you need.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+          <button id="fetch-or-btn" onclick="fetchOpenRouterModels()">Fetch from OpenRouter</button>
+          <button id="fetch-or-save-btn" onclick="fetchOpenRouterModels(true)" style="background:var(--green)">Fetch & Save</button>
+          <button id="save-selected-btn" onclick="saveSelectedModels()" style="display:none;background:var(--green)">Save Selected (<span id="sel-count">0</span>)</button>
+        </div>
+        <div id="or-filters" style="display:none;margin-bottom:8px;gap:8px;align-items:center;flex-wrap:wrap">
+          <input id="or-search" placeholder="Search models..." style="flex:1;min-width:120px" oninput="renderORTable()">
+          <select id="or-arch-filter" onchange="renderORTable()" style="min-width:100px">
+            <option value="">All types</option>
+          </select>
+          <label style="font-size:12px;display:flex;align-items:center;gap:4px;white-space:nowrap">
+            <input type="checkbox" id="or-free-only" onchange="renderORTable()"> Free only
+          </label>
+          <button onclick="toggleAllOR()" style="font-size:12px;padding:2px 8px">Select All</button>
+          <button onclick="deselectAllOR()" style="font-size:12px;padding:2px 8px">Deselect All</button>
+        </div>
+        <div id="or-save-options" style="display:none;margin-bottom:8px;font-size:12px">
+          <select id="or-refresh-option">
+            <option value="merge">Merge (keep existing)</option>
+            <option value="replace">Replace all existing OR models</option>
+          </select>
+        </div>
+        <div id="fetch-or-status" style="margin-top:8px;font-size:12px;color:var(--text2)"></div>
+        <div id="fetch-or-results" style="margin-top:8px;max-height:400px;overflow-y:auto"></div>
       </div>
-      <div id="or-filters" style="display:none;margin-bottom:8px;gap:8px;align-items:center;flex-wrap:wrap">
-        <input id="or-search" placeholder="Search models..." style="flex:1;min-width:120px" oninput="renderORTable()">
-        <select id="or-arch-filter" onchange="renderORTable()" style="min-width:100px">
-          <option value="">All types</option>
-        </select>
-        <label style="font-size:12px;display:flex;align-items:center;gap:4px;white-space:nowrap">
-          <input type="checkbox" id="or-free-only" onchange="renderORTable()"> Free only
-        </label>
-        <button onclick="toggleAllOR()" style="font-size:12px;padding:2px 8px">Select All</button>
-        <button onclick="deselectAllOR()" style="font-size:12px;padding:2px 8px">Deselect All</button>
-      </div>
-      <div id="or-save-options" style="display:none;margin-bottom:8px;font-size:12px">
-        <select id="or-refresh-option">
-          <option value="merge">Merge (keep existing)</option>
-          <option value="replace">Replace all existing OR models</option>
-        </select>
-      </div>
-      <div id="fetch-or-status" style="margin-top:8px;font-size:12px;color:var(--text2)"></div>
-      <div id="fetch-or-results" style="margin-top:8px;max-height:400px;overflow-y:auto"></div>
-    </div>
-
-    <div class="card">
-      <h3>Export Directory</h3>
-      <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Directory for JSON export files.</p>
-      <div class="form-group">
-        <label>Path</label>
-        <input id="export-dir" placeholder="/path/to/exports">
-      </div>
-      <button onclick="applyExportDir()">Apply</button>
-      <span id="export-status" style="margin-left:12px;font-size:12px;color:var(--green)"></span>
     </div>
   </div>
 </div>
 
 <script>
+// ===================== TAB SWITCHING =====================
+function switchTab(tab) {
+  document.querySelectorAll('.settings-tab').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(el => el.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('tab-' + tab).classList.add('active');
+}
+window.switchTab = switchTab;
+
+// ===================== SHARED STATE =====================
 let availableModels = [];
 let modelConfigs = {};
+let modelsData = [];  // [{id, description}]
 let routedModels = [];
+let descExpanded = false;
 
+function toggleDesc(idx) {
+  const el = document.getElementById('desc-' + idx);
+  const btn = document.getElementById('desc-btn-' + idx);
+  if (!el || !btn) return;
+  if (el.style.display === 'none' || !el.style.display) {
+    el.style.display = 'block';
+    btn.textContent = '[-]';
+  } else {
+    el.style.display = 'none';
+    btn.textContent = '[+]';
+  }
+}
+window.toggleDesc = toggleDesc;
+
+function toggleAllDescs() {
+  descExpanded = !descExpanded;
+  document.querySelectorAll('.desc-full').forEach(el => {
+    el.style.display = descExpanded ? 'block' : 'none';
+  });
+  document.querySelectorAll('.desc-expand').forEach(el => {
+    el.textContent = descExpanded ? '[-]' : '[+]';
+  });
+}
+window.toggleAllDescs = toggleAllDescs;
+
+// ===================== ROUTED MODELS =====================
 function refreshRoutedDropdown() {
   const sel = document.getElementById('routed-model-select');
   const current = sel.value;
@@ -156,6 +226,7 @@ function removeRoutedModel(m) {
   refreshRoutedDropdown();
 }
 
+// ===================== MODELS LIST =====================
 async function loadModels() {
   const [modelsResp, configsResp] = await Promise.all([
     fetch('/v1/models'),
@@ -164,30 +235,42 @@ async function loadModels() {
   const d = await modelsResp.json();
   modelConfigs = await configsResp.json();
 
-  availableModels = d.data.map(m => m.id);
-  
+  availableModels = d.data.filter(m => m.id !== 'auto').map(m => m.id);
+  modelsData = d.data.filter(m => m.id !== 'auto');
+
   const directSelect = document.getElementById('direct-model-select');
   const llmSelect = document.getElementById('llm-model-select');
-  
+
   directSelect.innerHTML = '';
   llmSelect.innerHTML = '';
-  
+
   for (const m of availableModels) {
     directSelect.innerHTML += `<option value="${m}">${m}</option>`;
     llmSelect.innerHTML += `<option value="${m}">${m}</option>`;
   }
-  
+
   let html = '';
-  for (const m of d.data) {
+  for (let i = 0; i < modelsData.length; i++) {
+    const m = modelsData[i];
+    const desc = (m.description || '').trim();
+    const hasDesc = desc.length > 0;
+    const short = hasDesc ? desc.slice(0, 80) + (desc.length > 80 ? '...' : '') : '';
     html += `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:13px">
-      <span class="model-badge">${m.id}</span>
-      <span style="color:var(--text2);margin-left:8px">${m.description || ''}</span>
-    </div>`;
+      <span class="model-badge">${m.id}</span>`;
+    if (hasDesc) {
+      html += `<span class="desc-expand" id="desc-btn-${i}" onclick="toggleDesc(${i})">[+]</span>`;
+      html += `<span class="desc-preview" style="margin-left:4px">${short}</span>`;
+      html += `<div class="desc-full" id="desc-${i}" style="display:none">${desc}</div>`;
+    }
+    html += `</div>`;
+  }
+  if (modelsData.length === 0) {
+    html = '<div style="color:var(--text2);font-size:13px">No models configured</div>';
   }
   document.getElementById('models-list').innerHTML = html;
 }
 
-// Strategy preview
+// ===================== STRATEGY =====================
 function previewStrategy() {
   const v = document.getElementById('strategy-select').value;
   document.getElementById('direct-config').style.display = v === 'direct' ? 'block' : 'none';
@@ -200,13 +283,10 @@ async function applyStrategy() {
   const s = document.getElementById('strategy-select').value;
   const body = { strategy: s };
 
-  // Direct model
   if (s === 'direct') {
-    const directModel = document.getElementById('direct-model-select').value;
-    body.direct_model = directModel;
+    body.direct_model = document.getElementById('direct-model-select').value;
   }
 
-  // Collect rules
   const rules = [];
   const ruleElements = document.querySelectorAll('#rules-list > div');
   for (const el of ruleElements) {
@@ -224,7 +304,6 @@ async function applyStrategy() {
   }
   if (rules.length > 0) body.rules = rules;
 
-  // LLM strategy fields (use dropdown with auto-filled params)
   const llmModel = document.getElementById('llm-model-select').value;
   if (llmModel) {
     body.llm_model = llmModel;
@@ -235,7 +314,6 @@ async function applyStrategy() {
     }
   }
 
-  // LLMRouter fields
   const mlrName = document.getElementById('mlr-name').value.trim();
   const mlrConf = document.getElementById('mlr-config').value.trim();
   const mlrPath = document.getElementById('mlr-model').value.trim();
@@ -243,7 +321,6 @@ async function applyStrategy() {
   if (mlrConf) body.llmrouter_config = mlrConf;
   if (mlrPath) body.llmrouter_model_path = mlrPath;
 
-  // Routed models
   body.routed_models = routedModels;
 
   const r = await fetch('/dashboard/api/settings', {
@@ -256,6 +333,30 @@ async function applyStrategy() {
   }
 }
 
+async function applyExportDir() {
+  const exportDir = document.getElementById('export-dir').value.trim();
+  const r = await fetch('/dashboard/api/settings', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ export_dir: exportDir })
+  });
+  const d = await r.json();
+  if (r.ok) {
+    document.getElementById('export-status').textContent = 'Saved' + (d.saved ? ' (persisted to YAML)' : ' (runtime only)');
+  }
+}
+
+let ruleCount = 0;
+function addRule() {
+  ruleCount++;
+  const div = document.createElement('div');
+  div.style.cssText = 'margin-bottom:8px;display:flex;gap:8px';
+  div.innerHTML = `<input placeholder="keywords (comma-separated)" style="flex:1" id="rule-kw-${ruleCount}">
+    <input placeholder="model" style="flex:1" id="rule-m-${ruleCount}">
+    <button class="danger" onclick="this.parentElement.remove()">X</button>`;
+  document.getElementById('rules-list').appendChild(div);
+}
+
+// ===================== OPENROUTER =====================
 let fetchedOpenRouterModels = [];
 
 async function fetchOpenRouterModels(save) {
@@ -286,10 +387,9 @@ async function fetchOpenRouterModels(save) {
       return;
     }
 
-    fetchedOpenRouterModels = d.models.map(m => ({...m, _checked: true}));
+    fetchedOpenRouterModels = d.models.map(m => ({...m, _checked: true, _descOpen: false}));
     status.innerHTML = `<span style="color:var(--green)">Fetched ${d.count} models</span>`;
 
-    // Populate architecture filter dropdown
     const archSet = new Set();
     for (const m of d.models) {
       if (m.architecture) archSet.add(m.architecture);
@@ -314,6 +414,18 @@ async function fetchOpenRouterModels(save) {
     btn.disabled = false;
     saveBtn.disabled = false;
   }
+}
+
+function toggleORDesc(idx) {
+  const m = fetchedOpenRouterModels[idx];
+  if (!m) return;
+  m._descOpen = !m._descOpen;
+  renderORTable();
+}
+window.toggleORDesc = toggleORDesc;
+
+function escapeHtml(str) {
+  return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function renderORTable() {
@@ -348,11 +460,26 @@ function renderORTable() {
     <th style="text-align:right;padding:4px">Out $/1M</th>
     <th style="text-align:right;padding:4px">Context</th>
   </tr>`;
-  for (const m of filtered) {
+  for (let i = 0; i < filtered.length; i++) {
+    const m = filtered[i];
+    const origIdx = fetchedOpenRouterModels.indexOf(m);
     const checked = m._checked ? 'checked' : '';
+    const desc = (m.description || '').trim();
+    const hasDesc = desc.length > 0;
     html += `<tr style="border-bottom:1px solid var(--border)">
-      <td style="padding:4px"><input type="checkbox" ${checked} onchange="fetchedOpenRouterModels.find(x=>x.id==='${m.id.replace(/'/g, "\\'")}')._checked=this.checked; updateSelCount()"></td>
-      <td style="padding:4px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${m.id}">${m.id}</td>
+      <td style="padding:4px"><input type="checkbox" ${checked} onchange="fetchedOpenRouterModels[${origIdx}]._checked=this.checked; updateSelCount()"></td>
+      <td style="padding:4px;max-width:220px">
+        <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escapeHtml(m.id)}">${escapeHtml(m.id)}</div>`;
+    if (hasDesc) {
+      html += `<div style="font-size:10px;color:var(--text2);margin-top:2px">
+        <span class="desc-expand" onclick="toggleORDesc(${origIdx})">${m._descOpen ? '[-]' : '[+]'}</span>
+        <span class="desc-preview">${escapeHtml(desc.slice(0, 60))}${desc.length > 60 ? '...' : ''}</span>`;
+      if (m._descOpen) {
+        html += `<div class="desc-full">${escapeHtml(desc)}</div>`;
+      }
+      html += `</div>`;
+    }
+    html += `</td>
       <td style="padding:4px;font-size:11px;color:var(--text2)">${m.architecture || '-'}</td>
       <td style="text-align:right;padding:4px">${m.input_price}</td>
       <td style="text-align:right;padding:4px">${m.output_price}</td>
@@ -432,42 +559,18 @@ async function saveSelectedModels() {
   }
 }
 
-async function applyExportDir() {
-  const exportDir = document.getElementById('export-dir').value.trim();
-  const r = await fetch('/dashboard/api/settings', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ export_dir: exportDir })
-  });
-  const d = await r.json();
-  if (r.ok) {
-    document.getElementById('export-status').textContent = 'Saved' + (d.saved ? ' (persisted to YAML)' : ' (runtime only)');
-  }
-}
-
-let ruleCount = 0;
-function addRule() {
-  ruleCount++;
-  const div = document.createElement('div');
-  div.style.cssText = 'margin-bottom:8px;display:flex;gap:8px';
-  div.innerHTML = `<input placeholder="keywords (comma-separated)" style="flex:1" id="rule-kw-${ruleCount}">
-    <input placeholder="model" style="flex:1" id="rule-m-${ruleCount}">
-    <button class="danger" onclick="this.parentElement.remove()">X</button>`;
-  document.getElementById('rules-list').appendChild(div);
-}
-
+// ===================== INIT =====================
 async function initSettings() {
   const r = await fetch('/dashboard/api/settings/current');
   const d = await r.json();
   const sel = document.getElementById('strategy-select');
   sel.value = d.strategy;
-  
-  // Set direct model dropdown
+
   await loadModels();
   if (d.direct_model) {
     document.getElementById('direct-model-select').value = d.direct_model;
   }
 
-  // Render existing rules
   if (d.rules && d.rules.length > 0) {
     for (const rule of d.rules) {
       ruleCount++;
@@ -482,22 +585,18 @@ async function initSettings() {
     }
   }
 
-  // Set LLM model dropdown
   if (d.llm_model) {
     document.getElementById('llm-model-select').value = d.llm_model;
   }
 
-  // Load saved routed models
   routedModels = d.routed_models || [];
   renderRoutedList();
   refreshRoutedDropdown();
 
-  // Load export dir
   if (d.export_dir) {
     document.getElementById('export-dir').value = d.export_dir;
   }
 
-  // Populate LLMRouter fields
   if (d.llmrouter_name) document.getElementById('mlr-name').value = d.llmrouter_name;
   if (d.llmrouter_config) document.getElementById('mlr-config').value = d.llmrouter_config;
   if (d.llmrouter_model_path) document.getElementById('mlr-model').value = d.llmrouter_model_path;
