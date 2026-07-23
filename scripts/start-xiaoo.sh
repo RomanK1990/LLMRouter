@@ -7,6 +7,10 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 CONFIG_FILE="${PROJECT_DIR}/.configs/xiaoo_router/xiaoo_example.yaml"
+
+set -a
+source "${PROJECT_DIR}/.env"
+set +a
 ROUTER_LOG="/tmp/xiaoo.log"
 ROUTER_PORT=8000
 
